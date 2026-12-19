@@ -22,6 +22,8 @@
 工作区参考 [PlotPilot（墨枢）](https://github.com/shenminglinyi/PlotPilot) 的目录、正文与知识图谱布局，使用星轨的 Vue 组件、作品数据和模型接口独立实现。
 
 - 目录搜索章节或正文，可排序、归档和恢复。顶部可专注写作、导出和管理历史版本。
+- 目录里的「连载进度」按每章计划字数显示进度，支持按缺章纲、待补写、待审校、缺记忆、待核记忆、已定稿筛选并跳转。点击正文底部字数可单独设置章节目标。定稿章节不列入待补写。
+- 有摘要的章节在创作台修改正文后，会标记为待核记忆。前文检索暂用章末替代旧摘要，核对后可恢复引用。AI 提炼参考当前章末尾最多 6500 个字符及上下文，确认后替换记忆并保存旧版。
 - 上章回顾可展开查看上一章记忆和末尾 600 个字符。在章纲面板填写叙事视角、本章目标和章末悬念，续写和自动推演会读取这些指引。正文支持星夜、松墨和暖纸三种配色。
 - 写入预览可对照原文修改候选稿。自动推演可切换草拟、修订稿并查看审校意见，群聊可选择不同助手的结果。候选编辑只保留到写入、下一次生成或离开页面，原始回复保留在对话中。
 - 正文区支持草稿、待审、定稿标记与章节内查找替换（正文中按 Ctrl / Cmd + F），替换前自动保存版本。伏笔可标记回收。审校支持定位重复段落、连续标点及待补标记，并可调用模型检查跨章一致性。点击人物图谱编辑人物与关系，旧卡片和地图仍保留在完整备份中。
@@ -67,4 +69,4 @@ npm start
 - `npm test` 验证后端功能。
 - `npm run smoke` 与 `node scripts/imports-smoke.mjs` 使用独立的测试数据库和 Chrome；邮箱验证码由测试发件器截获，不会发送真实邮件。供应商测试使用受控测试接口，不验证商用渠道额度。`npm run smoke` 包含访客首页与登录/注册弹窗流程（`scripts/landing-smoke.mjs`，含手机视口）、管理后台新功能（`scripts/admin-features-smoke.mjs`：邮箱发信、公告、更新推送、用户管理）与写作端公告中心/更新提示（`scripts/writer-notify-smoke.mjs`）的真实后端端到端检查，均使用临时数据目录、随机端口，需先执行 `npm run build`。
 
-[访客首页](docs/landing.png) · [手机登录/注册](docs/landing-mobile-auth.png) · [创作台](docs/atelier.png) · [上下文预览](docs/context.png) · [手机创作台](docs/atelier-mobile.png)
+[访客首页](docs/landing.png) · [手机登录/注册](docs/landing-mobile-auth.png) · [创作台](docs/atelier.png) · [连载进度](docs/serial.png) · [上下文预览](docs/context.png) · [手机创作台](docs/atelier-mobile.png)

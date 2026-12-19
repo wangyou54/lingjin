@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,nextTick,onMounted,onBeforeUnmount,reactive,ref,watch} from 'vue'
-import {ArrowLeft,ChevronLeft,Palette,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
+import {ChartNoAxesColumn,ArrowLeft,ChevronLeft,Palette,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
 import {askAI,models,prefs,selected} from '../api'
 import {storageKey} from '../session'
 import {lengthOf,saveBook,uid} from '../library'
@@ -37,7 +37,43 @@ function length(c:Book['chapters'][number]){
 }
 const total=computed(()=>book.chapters.reduce((n,c)=>n+length(c),0))
 const count=computed(()=>lengthOf(current.value.content))
-const goal=computed(()=>Number(book.generation?.per)||parseInt(book.notes.每章字数||'')||3000)
+const defaultGoal=computed(()=>Number(book.generation?.per)||parseInt(book.notes.每章字数||'')||3000)
+const goal=computed(()=>studio.goals[current.value.id]||defaultGoal.value)
+const goalInput=ref(0)
+const filter=ref('全部')
+const stale=computed(()=>new Set(studio.stale))
+const finalized=computed(()=>book.chapters.filter(c=>studio.status[c.id]==='定稿').length)
+const rows=computed(()=>book.chapters.map((c,i)=>{
+ const size=length(c), target=studio.goals[c.id]||defaultGoal.value
+ const state=studio.status[c.id]||'草稿'
+ const tasks:string[]=[]
+ if(!book.notes['章纲@'+c.id]?.trim())tasks.push('缺章纲')
+ if(size<target&&state!=='定稿')tasks.push('待补写')
+ if(state==='待审')tasks.push('待审校')
+ if(size&&!book.notes['逐章记录@'+c.id]?.trim())tasks.push('缺记忆')
+ if(stale.value.has(c.id))tasks.push('待核记忆')
+ if(state==='定稿')tasks.push('已定稿')
+ return {c,i,size,target,state,tasks}
+}))
+const filters=computed(()=>['全部','缺章纲','待补写','待审校','缺记忆','待核记忆','已定稿'].map(name=>({
+ name,count:name==='全部'?rows.value.length:rows.value.filter(r=>r.tasks.includes(name)).length
+})))
+const visibleRows=computed(()=>rows.value.filter(r=>filter.value==='全部'||r.tasks.includes(filter.value)))
+function jump(cid:string,task:string){
+ dialog.value?.close()
+ choose(cid)
+ if(task.includes('记忆'))showInspector('记忆')
+ else if(task==='缺章纲')showInspector('章纲')
+ else if(task==='待审校')showInspector('审校')
+ else nextTick(()=>edit.value?.focus())
+}
+function confirmMemory(){
+ studio.stale=studio.stale.filter(cid=>cid!==current.value.id)
+}
+watch([()=>current.value.id,()=>current.value.content],([cid,text],[oldId,oldText])=>{
+ if(cid!==oldId||text===oldText)return
+ if(book.notes['逐章记录@'+cid]?.trim()&&!studio.stale.includes(cid))studio.stale.push(cid)
+},{flush:'sync'})
 const query=ref(''), side=ref(''), quiet=ref(false),size=ref(18)
 const chapters=computed(()=>book.chapters.filter(c=>!query.value||c.title.includes(query.value)||c.content.includes(query.value)))
 const status=computed(()=>studio.status[current.value.id]||'草稿')
@@ -124,6 +160,8 @@ onBeforeUnmount(()=>{
  window.removeEventListener('keydown',hotkey);window.removeEventListener('xinggui-save',flush);window.removeEventListener('pagehide',flush)
 })
 function open(name:string){
+ if(name==='连载进度')filter.value='全部'
+ if(name==='本章字数目标')goalInput.value=goal.value
  popup.value=name
  dialog.value?.showModal()
 }
@@ -160,6 +198,11 @@ function restore(){
  if(!v)return
  if(v.note){
   studio.editions.unshift({id:uid(),at:Date.now(),note:v.note,title:'恢复前 · '+v.note,content:book.notes[v.note]||''})
+  if(v.note.startsWith('逐章记录@')){
+   const cid=v.note.slice('逐章记录@'.length)
+   studio.stale=studio.stale.filter(id=>id!==cid)
+   if(v.content.trim())studio.stale.push(cid)
+  }
   book.notes[v.note]=v.content;info.value='已恢复 · '+v.note
  }else{
   if(!book.chapters.some(c=>c.id===v.chapterId)){info.value='请先从归档恢复章节';dialog.value?.close();return}
@@ -181,7 +224,7 @@ const input=ref(''),role=ref(studio.agents[0]!.id)
 const messages=computed(()=>studio.rooms[role.value]||[])
 const chats=computed(()=>models.value.filter(m=>m.kind==='chat').map(m=>({value:m.id,label:m.name,hint:m.channel})))
 const log=ref<HTMLDivElement>()
-type Draft={at:string,source:string,text:string,start:number,end:number,target:string,label:string}
+type Draft={manuscript?:string,at:string,source:string,text:string,start:number,end:number,target:string,label:string}
 const candidates=ref<Draft[]>([])
 const draft=ref<Draft>()
 const review=ref('')
@@ -238,9 +281,10 @@ function showInspector(tab:string){
 async function run(action:string,target='',range=false){
  if(!action.trim()||busy.value)return
  const c=current.value,source=target?(book.notes[target]||''):c.content
+ const manuscript=target===summary.value?c.content:undefined
  const sel=range?selection.value:undefined
- const start=sel&&!target?(action==='续写'?sel.end:sel.start):source.length
- const end=target?start:sel?.end??start
+ const start=manuscript!==undefined?0:sel&&!target?(action==='续写'?sel.end:sel.start):source.length
+ const end=target?source.length:sel?.end??start
  const room=role.value
  const agents=room==='group'?studio.agents:studio.agents.filter(a=>a.id===room)
  studio.rooms[room]??=[]
@@ -251,13 +295,13 @@ async function run(action:string,target='',range=false){
  history.push({id:uid(),kind:'ask',chapterId:c.id,speaker:'我',content:action})
  try{
   for(const agent of agents){
-   const prompt=[material,'近期讨论',...history.filter(m=>m.chapterId===c.id).slice(-5).map(m=>m.speaker+'：'+m.content.slice(-1200)),
-    target?'写入目标：'+target+'。已有内容：'+source.slice(-1500):'',excerpt?'仅处理选段：'+excerpt:'',
+   const prompt=[material,'近期讨论',...history.filter(m=>manuscript===undefined&&m.chapterId===c.id).slice(-5).map(m=>m.speaker+'：'+m.content.slice(-1200)),
+    manuscript!==undefined?'依据当前提供的正文重新提炼记忆，不参考旧摘要。':target?'写入目标：'+target+'。已有内容：'+source.slice(-1500):'',excerpt?'仅处理选段：'+excerpt:'',
     '本次要求：'+action+'。只返回可用内容，不加开场白。'].join('\n')
    const text=await askAI(prompt,agent.role)
    if(disposed)return
    history.push({id:uid(),kind:'reply',chapterId:c.id,speaker:agent.name,content:text})
-   propose({at:c.id,source,text,start,end,target,label:agent.name})
+   propose({manuscript,at:c.id,source,text,start,end,target,label:agent.name})
    await nextTick()
    if(log.value)log.value.scrollTop=log.value.scrollHeight
   }
@@ -267,9 +311,15 @@ async function run(action:string,target='',range=false){
 function apply(){
  const d=draft.value!
  const src=d.target?(book.notes[d.target]||''):current.value.content
- if(current.value.id!==d.at||src!==d.source){info.value='原文已变动，请回到原章节核对后重新生成。';dialog.value?.close();return}
+ if(current.value.id!==d.at||src!==d.source||(d.manuscript!==undefined&&d.manuscript!==current.value.content)){info.value='原文已变动，请回到原章节核对后重新生成。';dialog.value?.close();return}
  const result=src.slice(0,d.start)+(d.start===d.end&&d.start?'\n':'')+d.text+src.slice(d.end)
- if(d.target)book.notes[d.target]=result
+ if(d.manuscript!==undefined){
+  studio.editions.unshift({id:uid(),at:Date.now(),note:d.target,title:'更新记忆前 · '+current.value.title,content:src})
+  studio.editions.splice(50)
+  book.notes[d.target]=result
+  confirmMemory()
+ }
+ else if(d.target)book.notes[d.target]=result
  else{remember('AI 写入前 · '+current.value.title);current.value.content=result}
  resetDraft();selection.value=undefined;side.value='';dialog.value?.close()
 }
@@ -313,6 +363,11 @@ const checks=computed(()=>{
  <button v-if="side" class="veil" aria-label="关闭面板" @click="side=''"></button>
  <aside class="catalog">
   <div class="line"><strong><BookOpen/>章节目录</strong><button title="新建章节" @click="add"><Plus/></button></div>
+  <button class="serial" aria-label="连载进度" @click="open('连载进度')">
+   <span><ChartNoAxesColumn/>连载进度<ChevronRight/></span>
+   <strong>{{finalized}} <small>/ {{book.chapters.length}} 章定稿</small></strong>
+   <i><em :style="{width:100*finalized/book.chapters.length+'%'}"></em></i>
+  </button>
   <label class="finder"><Search/><input v-model.trim="query" placeholder="搜索章节与正文"></label>
   <div class="tree">
    <button v-for="c in chapters" :key="c.id" :class="{on:c===current}" @click="choose(c.id)">
@@ -347,7 +402,7 @@ const checks=computed(()=>{
    </div>
    <section v-if="prior" class="bridge">
     <button :aria-expanded="recap" @click="recap=!recap"><BookOpen/>上章回顾<span>{{prior.title}}</span><ChevronRight/></button>
-    <div v-if="recap"><small>{{book.notes['逐章记录@'+prior.id]||'上章末尾'}}</small><p>{{prior.content.slice(-600)}}</p></div>
+    <div v-if="recap"><small>{{stale.has(prior.id)?'上章记忆待核对':book.notes['逐章记录@'+prior.id]||'上章末尾'}}</small><p>{{prior.content.slice(-600)}}</p></div>
    </section>
    <section class="paper">
     <textarea ref="edit" :key="current.id" v-model="current.content" :style="{fontSize:size+'px'}" aria-label="章节正文" data-testid="manuscript-text" placeholder="写下这一章的第一句话…" @select="select" @mouseup="select" @keyup="select" @input="selection=undefined"></textarea>
@@ -355,7 +410,7 @@ const checks=computed(()=>{
      <button v-for="a in ['去痕','纠错','审稿','续写','扩写','润色','缩写']" :key="a" @click="run(a,a==='审稿'?'备忘录':'',true)">{{a}}</button>
     </div>
    </section>
-   <footer><small>{{count.toLocaleString()}} / {{goal}} 字</small><progress :max="goal" :value="count"></progress>
+   <footer><button class="quota" aria-label="本章字数目标" @click="open('本章字数目标')"><small>{{count.toLocaleString()}} / {{goal}} 字</small></button><progress :max="goal" :value="count"></progress>
     <button class="chain" :disabled="busy" @click="open('自动推演')"><Waypoints/>自动推演</button>
     <button class="accent" :disabled="busy" @click="run('承接上文续写正文，不重复原文')"><Sparkles/>AI 续写</button>
    </footer>
@@ -402,15 +457,20 @@ const checks=computed(()=>{
     </div>
    </template>
    <template v-else>
-    <p>记录本章变化，供后续章节引用。</p>
-    <textarea v-model="book.notes[summary]" placeholder="记录人物状态、事件、未解线索…"></textarea>
-    <button @click="run('将当前章节总结成简短记忆，列出状态变化和线索',summary)">提炼记忆</button>
+    <div v-if="stale.has(current.id)" class="recheck">
+     正文有改动，后续章节暂用章末代替旧记忆。
+     <button @click="confirmMemory">已核对记忆</button>
+    </div>
+    <p v-else>记录本章变化，供后续章节引用。</p>
+    <textarea v-model="book.notes[summary]" placeholder="记录人物状态、事件、未解线索…" @input="!($event.target as HTMLTextAreaElement).value.trim() && confirmMemory()"></textarea>
+    <p v-if="current.content.length>6500">提炼仅参考正文最后 6500 个字符和上下文，请核对前段情节。</p>
+    <button :disabled="busy||!count" @click="run('将当前章节总结成简短记忆，列出状态变化和线索',summary)">提炼记忆</button>
     <label class="finder"><Search/><input v-model="keyword" placeholder="检索前文章名和记忆"></label>
     <small>已固定 {{studio.pins.length}} / 5 · 仅引用前文</small>
     <article class="past" v-for="c in previous" :key="c.id">
      <div class="line"><button @click="choose(c.id)">{{c.title}}</button>
       <button :disabled="studio.pins.length>=5&&!studio.pins.includes(c.id)" @click="pin(c.id)">{{studio.pins.includes(c.id)?'取消固定':'固定'}}</button></div>
-     <p>{{book.notes['逐章记录@'+c.id]||c.content.slice(-150)}}</p>
+     <p>{{stale.has(c.id)?'记忆待核对 · '+c.content.slice(-150):book.notes['逐章记录@'+c.id]||c.content.slice(-150)}}</p>
     </article>
    </template>
   </section>
@@ -420,8 +480,32 @@ const checks=computed(()=>{
    <Graph :notes="book.notes"/>
   </div>
  </aside>
- <dialog :class="{compare:popup==='预览写入'}" ref="dialog" @close="popup=''">
+ <dialog :class="{compare:popup==='预览写入'||popup==='连载进度'}" ref="dialog" @close="popup=''">
   <div class="line"><strong>{{popup}}</strong><button aria-label="关闭" @click="dialog?.close()"><X/></button></div>
+  <form v-if="popup==='本章字数目标'" @submit.prevent="studio.goals[current.id]=goalInput;dialog?.close()">
+   <label>本章计划字数<input v-model.number="goalInput" type="number" min="1" max="100000" required></label>
+   <div class="line"><button type="button" @click="delete studio.goals[current.id];dialog?.close()">恢复默认 · {{defaultGoal}} 字</button><button class="accent">保存目标</button></div>
+  </form>
+  <section v-if="popup==='连载进度'" class="overview">
+   <div class="trend">
+    <strong>{{total.toLocaleString()}} 字 <small>已定稿 {{finalized}} / {{rows.length}} 章</small></strong>
+    <div class="bars">
+     <button v-for="r in rows" :key="r.c.id" :title="r.c.title+' · '+r.size+' / '+r.target+' 字'" :aria-label="'打开第'+(r.i+1)+'章'" @click="jump(r.c.id,'')">
+      <i :class="r.state" :style="{height:Math.min(100,100*r.size/r.target)+'%'}"></i>
+     </button>
+    </div>
+    <small>每章字数达标率　·　紫色草稿　金色待审　青色定稿</small>
+   </div>
+   <div class="tabs"><button v-for="f in filters" :key="f.name" :class="{on:f.name===filter}" @click="filter=f.name">{{f.name}} {{f.count}}</button></div>
+   <div class="worklist">
+    <div v-for="r in visibleRows" :key="r.c.id" class="workrow">
+     <button @click="jump(r.c.id,filter)">{{r.c.title||'未命名章节'}}</button>
+     <small>{{r.size}} / {{r.target}} 字</small>
+     <div><button v-for="t in r.tasks" :key="t" @click="jump(r.c.id,t)">{{t}}</button></div>
+    </div>
+    <p v-if="!visibleRows.length">没有符合条件的章节</p>
+   </div>
+  </section>
   <template v-if="popup==='纸张样式'">
    <div class="swatches"><button v-for="name in themes" :key="name" :aria-pressed="theme===name" @click="theme=name"><span>文</span>{{name}}</button></div>
    <p>选择正文纸张颜色，偏好会保存在当前设备。</p>
@@ -481,12 +565,12 @@ const checks=computed(()=>{
    <div v-if="candidates.length>1" class="tabs"><button v-for="(option,i) in candidates" :key="i" :class="{on:draft===option}" @click="draft=option">{{option.label}}</button></div>
    <details v-if="review"><summary>查看审校意见</summary><p>{{review}}</p></details>
    <div class="versions">
-    <section><b>{{draft.start===draft.end?'衔接前文':'原始选段'}}</b>
+    <section><b>{{draft.manuscript!==undefined?'原有记忆':draft.start===draft.end?'衔接前文':'原始选段'}}</b>
      <p>{{draft.source.slice(draft.start===draft.end?Math.max(0,draft.start-500):draft.start,draft.end)||'从空白开始'}}</p>
     </section>
     <label><b>候选稿 · {{lengthOf(draft.text)}} 字</b><textarea v-model="draft.text" aria-label="候选稿"></textarea></label>
    </div>
-   <button class="accent" :disabled="!draft.text.trim()||busy" @click="apply">{{draft.target?'追加至'+draft.target.split('@')[0]:draft.start===draft.end?'插入正文':'替换选段'}}</button>
+   <button class="accent" :disabled="!draft.text.trim()||busy" @click="apply">{{draft.manuscript!==undefined?'确认更新记忆':draft.target?'追加至'+draft.target.split('@')[0]:draft.start===draft.end?'插入正文':'替换选段'}}</button>
   </template>
  </dialog>
  <div class="notice" role="alert" v-if="info">{{info}}<button @click="info=''"><X/></button></div>
