@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrbitSelect from '../OrbitSelect.vue'
 import {ref,computed,watch} from 'vue'
 import {Search,ShieldCheck,UsersRound} from 'lucide-vue-next'
 import AdminDialog from './AdminDialog.vue'
@@ -44,7 +45,7 @@ const date=(v:string|null)=>v?formatDate(v):'—'
  <div class="xa-panel xa-list">
   <div class="xa-tools xa-between">
    <div class="xa-input"><Search/><input v-model="query" type="search" :placeholder="logs?'搜索账号、IP 或操作':'搜索用户名、笔名、ID 或 IP'" aria-label="搜索"/></div>
-   <select v-if="!logs" v-model="filter" aria-label="账户筛选"><option value="">全部用户</option><option value="enabled">正常</option><option value="disabled">已停用</option><option value="vip">有效会员</option><option value="session">有有效会话</option></select>
+   <OrbitSelect v-if="!logs" label="账户筛选" v-model="filter" :items="[{value:'',label:'全部用户'},{value:'enabled',label:'正常'},{value:'disabled',label:'已停用'},{value:'vip',label:'有效会员'},{value:'session',label:'有有效会话'}]"/>
    <span v-else class="xa-muted">最近 500 条记录</span>
   </div>
   <p v-if="error&&!target" class="xa-error">{{error}}</p>

@@ -16,18 +16,18 @@ const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 const click=async name=>p.getByRole('button',{name,exact:true}).first().click()
 async function account(username,register=true){
- if(register)await click('注册新账号')
+ await click(register?'免费注册':'登录')
  await p.getByPlaceholder('用户名').fill(username)
  await p.locator('input[type=password]').first().fill(adminPassword)
  if(register)await p.getByPlaceholder('再次输入密码').fill(adminPassword)
- await click(register?'注册并登录':'登录')
- await p.getByText('开始创作',{exact:true}).waitFor()
+ await p.locator('dialog[open]').getByRole('button',{name:register?'注册并登录':'登录',exact:true}).click()
+ await p.locator('.shell').getByText('开始创作',{exact:true}).waitFor()
  assert.equal(await p.locator('article.book').count(),0)
 }
 async function logout(){
  await p.locator('.avatar-menu').click()
  await click('退出登录')
- await p.getByPlaceholder('用户名').waitFor()
+ await p.getByRole('button',{name:'免费注册'}).waitFor()
 }
 try{
  const res=await fetch(url+'/api/admin/codes',{method:'POST',headers:{authorization:'Bearer '+adminPassword,'content-type':'application/json'},body:JSON.stringify({count:1,points:567,days:30})})

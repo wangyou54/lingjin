@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import {showDownloads} from './desktop'
+import MenuButton from './MenuButton.vue'
 import {computed,defineAsyncComponent,onMounted,ref,watch} from 'vue'
-import {House,LibraryBig,Feather,ChartNoAxesCombined,Settings,ChevronDown,Crown,ChevronRight,Plus,Upload,BookOpen,Clock3,Ellipsis,PenLine,Sparkles,Orbit,Trash2,Search,UserRound,ShieldCheck,ArrowRight,X,RefreshCw,NotebookPen,FilePenLine,Rotate3D} from 'lucide-vue-next'
+import {House,LibraryBig,Feather,ChartNoAxesCombined,Settings,ChevronDown,Crown,ChevronRight,Plus,Upload,BookOpen,Clock3,Ellipsis,PenLine,Sparkles,Orbit,Trash2,Search,UserRound,ShieldCheck,ArrowRight,MonitorDown,X,RefreshCw,NotebookPen,FilePenLine,Rotate3D} from 'lucide-vue-next'
 import {account,prefs,request,syncAccount} from './api'
 import {auth,identity,storageKey} from './session'
 import {hasUnsaved,prepareExit,retryWrites} from './library'
@@ -14,6 +16,8 @@ const Styles=defineAsyncComponent(()=>import('./Styles.vue'))
 const Ranking=defineAsyncComponent(()=>import('./Ranking.vue'))
 const SettingsPage=defineAsyncComponent(()=>import('./SettingsPage.vue'))
 
+const props=defineProps<{start?:string}>()
+const Landing=defineAsyncComponent(()=>import('./Landing.vue'))
 const nav=[['home','首页',House],['shelf','我的书架',LibraryBig],['styles','文风广场',Feather],['rank','AI 扫榜',ChartNoAxesCombined]] as const
 const route=ref(location.hash)
 const path=computed(()=>route.value.replace(/^#\/?/,'').split('/'))
@@ -22,18 +26,28 @@ const isHome=computed(()=>current.value==='home')
 const active=computed(()=>books.value.find(b=>b.id===path.value[1]))
 const inStudio=computed(()=>['atelier','write','create'].includes(current.value)&&!!active.value)
 const previous=ref('shelf')
-const ready=ref(false),popover=ref(''),query=ref(''),modal=ref(''),remove=ref<Book>(),edit=ref<Book>(),idea=ref(''),style=ref(''),error=ref(''),toast=ref(''),serverDown=ref(false)
+const ready=ref(false),query=ref(''),modal=ref(''),remove=ref<Book>(),edit=ref<Book>(),idea=ref(''),style=ref(''),error=ref(''),toast=ref(''),serverDown=ref(false)
 const solar=ref<InstanceType<typeof Solar>>()
 const splash=ref(!!(new URLSearchParams(location.search).has('desktop')&&prefs.splash))
 const phrases=['灯火落入纸上，便有了万家人间。','山河只隔一页，故人重逢在下一行。','每一颗沉默的星，都藏着未写完的故事。']
 const phrase=phrases[Math.floor(Math.random()*phrases.length)]
 const shown=computed(()=>isHome.value?books.value.slice(0,3):books.value.filter(b=>(b.title+b.genre+b.author).includes(query.value.trim())))
-const menu=(name:string)=>popover.value=popover.value===name?'':name
 function go(page:string){
- popover.value=''
  if(page==='auto'){openNew('auto');return}
  if(page==='atelier'){if(books.value[0])openBook(books.value[0]);else openNew();return}
  location.hash=page==='home'?'/':'/'+page
+}
+async function enter(where:string){
+ if(['manual','auto','import'].includes(where)){
+  go('shelf');openNew(where);return
+ }
+ if(where==='codex'){
+  if(books.value[0])openBook(books.value[0],'codex')
+  else {go('shelf');openNew();notify('先创建作品，再进入设定集构建世界。')}
+  return
+ }
+ if(where==='atelier'&&!books.value.length){go('shelf');openNew();return}
+ go(where)
 }
 function openBook(b:Book,page='overview'){
  if(!inStudio.value) previous.value=current.value==='home'?'home':'shelf'
@@ -41,7 +55,6 @@ function openBook(b:Book,page='overview'){
  go('atelier/'+b.id+(page==='overview'?'':'/'+page))
 }
 function openNew(kind='manual',text='',voice='',editing?:Book){
- popover.value=''
  modal.value=kind;idea.value=text;style.value=voice;edit.value=editing
 }
 function fail(e:Error){error.value=e.message}
@@ -69,16 +82,16 @@ async function logout(){
  try{
   if(!await prepareExit())throw Error('请先保存未成功写入的作品后再退出。')
   await auth('auth/logout',{})
-  history.replaceState(null,'',location.pathname)
+  history.replaceState(null,'',location.pathname+location.search)
   location.reload()
  }catch(e){fail(e as Error)}
 }
 watch(current,(v,old)=>{
- query.value='';popover.value='';modal.value='';window.scrollTo(0,0)
+ query.value='';if(!(v==='shelf'&&old==='welcome')&&!(v==='shelf'&&old==='home'))modal.value='';window.scrollTo(0,0)
  if(old==='admin')refresh()
  else if(!inStudio.value&&v!=='admin')syncAccount().catch(fail)
 })
-onMounted(()=>{
+onMounted(async()=>{
  Object.assign(window,{prepareExit})
  window.addEventListener('beforeunload',event=>{
    window.dispatchEvent(new Event('xinggui-save'))
@@ -92,33 +105,35 @@ onMounted(()=>{
    catch(e){fail(e as Error)}
  })
  window.addEventListener('hashchange',()=>route.value=location.hash)
- window.addEventListener('keydown',e=>{if(e.key==='Escape'){popover.value='';remove.value=undefined;splash.value=false}})
- if(current.value!=='admin')refresh()
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'){remove.value=undefined;splash.value=false}})
  if(splash.value)playIntro()
+ if(current.value!=='admin')await refresh()
+ if(props.start)enter(props.start)
 })
 </script>
 <template>
  <Admin v-if="current==='admin'"/>
+ <Landing v-else-if="current==='welcome'" signed @enter="enter"/>
  <Atelier v-else-if="inStudio&&active" :key="active.id" :book="active" :initial="path[2]||'overview'" @back="go(previous)" @route="page=>openBook(active!,page)" @failure="fail"/>
  <div v-else-if="!ready&&['atelier','write','create'].includes(current)" class="empty">正在读取作品…</div>
- <div v-else class="shell" :class="{'home-shell':isHome,'still':!prefs.motion}" @click="popover=''">
+ <div v-else class="shell" :class="{'home-shell':isHome,'still':!prefs.motion}">
   <header class="top">
-   <button class="brand" @click="go('home')"><img src="/logo.svg" alt="">星轨写作</button>
+   <button class="brand" title="网站首页" @click="go('welcome')"><img src="/logo.svg" alt="">星轨写作</button>
    <nav><button v-for="[key,name,Icon] in nav" :key="key" :class="{chosen:current===key}" @click="go(key)"><component :is="Icon" :size="18"/>{{name}}</button></nav>
    <div class="tools">
     <button class="balance" title="积分余额" @click="go('member')"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#9284ff" d="M12 0 23 12 12 24 1 12Z"/><path fill="#d4cbff" d="M12 0 23 12H12L1 12Z"/><path fill="#fcfaff" d="M12 0v12H1Z"/><path fill="#ae9cff" d="m12 24 11-12H12Z"/></svg>{{account.points.toLocaleString()}}<Plus :size="14"/></button>
     <button class="vip" @click="go('member')"><Crown :size="18"/>会员中心</button>
     <i></i>
     <button class="icon" title="设置" @click="go('settings')"><Settings :size="20"/></button>
-    <div class="profile"><button class="avatar-menu" title="个人中心" @click.stop="menu('profile')"><span class="avatar"></span><ChevronDown :size="14"/></button>
-     <div v-if="popover==='profile'" class="dropdown panel">
+    <MenuButton class="avatar-menu" title="个人中心" label="个人中心" :width="222">
+      <template #trigger><span class="avatar"></span><ChevronDown :size="14"/></template>
       <b>{{account.name}}</b>
       <button @click="go('profile')"><UserRound/>个人中心</button>
       <button @click="go('member')"><Crown/>会员中心</button>
       <button @click="go('settings')"><Settings/>偏好设置</button>
+      <button @click="showDownloads"><MonitorDown/>桌面端与更新</button>
       <button v-if="identity.required" @click="logout"><ArrowRight/>退出登录</button>
-     </div>
-    </div>
+     </MenuButton>
    </div>
   </header>
   <main v-if="isHome" class="hero">
@@ -156,13 +171,14 @@ onMounted(()=>{
       <div class="ch">{{book.generation&&book.chapters.length<book.generation.total?'生成进度 · '+book.chapters.length+' / '+book.generation.total+' 章':chapter(book)?.title||'暂无章节'}}</div>
       <div class="foot"><span><Clock3 :size="13"/>{{ago(book.updatedAt)}}</span><button @click.stop="openBook(book)">进入创作台<ArrowRight :size="15"/></button></div>
      </div>
-     <button class="more icon" aria-label="作品菜单" @click.stop="menu(book.id)"><Ellipsis :size="19"/></button>
-     <div v-if="popover===book.id" class="dropdown panel" @click.stop>
+     <MenuButton class="more icon" label="作品菜单">
+      <template #trigger><Ellipsis :size="19"/></template>
+      <b>{{book.title}}</b>
       <button @click="openBook(book)"><Sparkles/>AI 小说创作台</button>
       <button v-if="book.generation&&book.chapters.length<book.generation.total" @click="openNew('resume','','',book)"><Sparkles/>继续生成</button>
       <button @click="openNew('edit','','',book)"><FilePenLine/>作品信息</button>
-      <button class="danger" @click="remove=book;popover=''"><Trash2/>删除作品</button>
-     </div>
+      <button class="danger" @click="remove=book"><Trash2/>删除作品</button>
+     </MenuButton>
     </article>
    </div>
    <div v-if="!shown.length&&ready" class="empty panel">{{query?'没有匹配的作品':'书架空空，写下你的第一个故事吧。'}}<button v-if="!query" class="btn primary" @click="openNew()"><Plus/>开始创作</button></div>

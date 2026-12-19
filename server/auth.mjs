@@ -95,7 +95,7 @@ export class Auth {
   }
 
   describe(session) {
-    return { required: this.required, username: session?.username ?? null }
+    return { ...(this.mail && { verifyEmail: true }), required: this.required, username: session?.username ?? null }
   }
 
   userStore(req) {
@@ -164,6 +164,7 @@ export class Auth {
           ON CONFLICT(username) DO NOTHING RETURNING id,username
         `).get(username, username, salt, passwordHash,new Date().toISOString(),address)
         ensure(account, '用户名已被使用', 409)
+        this.mail?.verify(input, account.id)
       } else {
         const latest=db.prepare('SELECT disabled,passwordHash FROM account WHERE id=?').get(account.id)
         ensure(latest && timingSafeEqual(latest.passwordHash,passwordHash),'密码已变更，请重试',401)

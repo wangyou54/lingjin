@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MenuButton from '../MenuButton.vue'
 import {computed,onBeforeUnmount,onMounted,reactive,ref,watch,defineAsyncComponent} from 'vue'
 import {ArrowLeft,LayoutDashboard,Waypoints,Feather,LibraryBig,Download,ChevronDown,CloudCheck,History,BookOpen,FolderArchive,FileText,NotebookPen,RotateCcw,Check,X,Plus,Sparkles,RefreshCw,CloudOff,LoaderCircle,ArrowRight} from 'lucide-vue-next'
 import type { Book } from '../types'
@@ -129,7 +130,7 @@ onBeforeUnmount(()=>{
 })
 </script>
 <template>
- <div class="atelier" @click="panel==='export'&&(panel='')">
+ <div class="atelier">
   <header class="at-bar">
    <div class="at-brand"><button class="at-back" title="返回书架" @click="back"><ArrowLeft :size="20"/></button><i/><button class="at-name" @click="go('overview')"><img src="/logo.svg" alt="">AI 小说创作台</button></div>
    <nav aria-label="作品导航"><button v-for="[value,name,Icon] in tabs" :key="value" :aria-current="page===value?'page':undefined" @click="go(value)"><component :is="Icon" :size="17"/>{{name}}</button></nav>
@@ -138,13 +139,14 @@ onBeforeUnmount(()=>{
     <span v-else class="at-save"><CloudCheck v-if="stored==='ready'" :size="17"/><LoaderCircle v-else class="at-spin" :size="16"/>{{stored==='ready'?'已保存':'保存中'}}</span>
     <button class="at-square" aria-label="版本记录" title="版本记录" @click="inspect=undefined;panel='editions'"><History :size="19"/></button>
     <div class="at-export">
-     <button class="at-btn secondary" title="导出" @click.stop="panel=panel==='export'?'':'export'"><Download :size="16"/><span>导出</span><ChevronDown :size="14"/></button>
-     <div v-if="panel==='export'" class="at-popup">
+     <MenuButton class="at-btn secondary" title="导出" label="导出">
+      <template #trigger><Download :size="16"/><span>导出</span><ChevronDown :size="14"/></template>
+      <b>导出作品</b>
       <button @click="exportFile('chapter')"><FileText/>当前章节 · TXT</button>
       <button @click="exportFile('all')"><BookOpen/>全部正文 · TXT</button>
       <button @click="exportFile('notes')"><NotebookPen/>创作资料 · TXT</button>
       <button @click="exportFile('backup')"><FolderArchive/>完整备份 · JSON</button>
-     </div>
+     </MenuButton>
     </div>
    </div>
   </header>

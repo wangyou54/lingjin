@@ -99,7 +99,7 @@
 .xa-layout { min-height: 100%; display: grid; grid-template-columns: 218px minmax(0,1fr) }
 .xa-side { height: 100dvh; position: sticky; top: 0; display: flex; flex-direction: column; padding: 0 15px 16px; border-right: 1px solid #20293d; background: #0f1421; overflow: auto }
 .xa-side .xa-brand { height: 74px; flex: none; padding: 0 13px }
-.xa-side nav { display: grid; gap: 30px; margin: 32px 0 }
+.xa-side nav { display: grid; gap: 22px; margin: 24px 0 }
 .xa-side nav div { display: grid; gap: 5px }
 .xa-side nav small { display: block; padding: 0 15px 7px; color: #72809b; letter-spacing: .06em; font-size: 12px }
 .xa-side nav button, .xa-side .xa-logout { color: #a9b6cc; display: flex; align-items: center; gap: 13px; border-radius: 9px; padding: 11px 15px; width: 100% }
@@ -187,6 +187,7 @@
   .xa-side { position: static; height: auto; padding: 10px; border: 0; border-bottom: 1px solid var(--xa-line) }
   .xa-side .xa-brand, .xa-side-bottom, .xa-side nav small { display: none }
   .xa-side nav, .xa-side nav div { display: flex; margin: 0; gap: 4px; justify-content: center }
+  .xa-side nav { flex-wrap:wrap }
   .xa-side nav button { padding: 9px 12px; gap: 6px; font-size: 13px }
   .xa-top { min-height: 54px; padding-inline: 16px }
   .xa-top .xa-row { gap: 5px }
@@ -197,7 +198,7 @@
   .xa-stats strong { font-size: 21px }
   .xa-shell h1 { font-size: 23px }
   .xa-tools { padding: 13px }
-  .xa-tools:has(select + select) { flex-wrap: wrap }
+  .xa-tools:has(.orbit-select + .orbit-select) { flex-wrap: wrap }
   .xa-toast { top: auto; bottom: 22px; pointer-events: none }
   .xa-auth { grid-template-columns: minmax(0,1fr); max-width: 444px }
   .xa-auth form { padding: 34px 26px }

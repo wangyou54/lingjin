@@ -18,9 +18,6 @@
 .icon{color:#c0c7dd;display:grid;place-items:center}
 .avatar-menu{gap:9px;color:#b7bed6}.avatar{display:block;width:36px;height:36px;border-radius:50%;background:url(/night.png) 88% 87% / 540% auto;border:1px solid #c2b7ffb3;box-shadow:0 0 12px #866bff38}
 .profile{position:relative}.panel{background:linear-gradient(120deg,#141b33f5,#0f162bfa);border:1px solid var(--edge);border-radius:16px}
-.shell .dropdown{position:absolute;z-index:9;top:calc(100% + 12px);right:0;width:166px;padding:7px;box-shadow:0 18px 36px #0006;backdrop-filter:blur(20px);border-radius:12px;background:#141b32}
-.dropdown button,.dropdown b{display:flex;gap:10px;color:#d7dcf1;padding:11px 14px;width:100%;border-radius:8px}
-.dropdown b{border-bottom:1px solid var(--edge);overflow:hidden;text-overflow:ellipsis}.dropdown button svg{width:16px;height:16px}.dropdown button:hover{background:#9680ff26}
 .danger{color:#ff9da9!important}
 .hero{height:clamp(544px,min(46vw,69vh),860px);margin-top:calc(-1 * var(--bar));display:flex;position:relative;align-items:center}
 .sky{position:absolute;inset:0 0 -10%;z-index:-1;background:linear-gradient(0deg,#070b1a 0%,#070b1ad9 6%,transparent 21%),linear-gradient(90deg,#030a2091 0%,#04091a17 48%,#08092321),url(/night.png) center/100% 100% no-repeat}
@@ -58,7 +55,6 @@
 .foot{margin-top:auto;justify-content:space-between;font-size:12px;gap:4px;padding-top:13px}
 .foot>*{gap:6px;white-space:nowrap}.foot span{color:#8f9cbe}.foot button{color:#b7a6ff;font-size:13px}.foot button:hover{color:#ebe5ff}
 .book .more{position:absolute;top:16px;right:14px;width:30px;height:30px;color:#9ca9c8}
-.book .dropdown{top:47px;right:15px}
 .actions{gap:12px;justify-content:flex-end;flex-wrap:wrap}.empty{flex-direction:column;justify-content:center;gap:24px;min-height:240px;color:var(--muted)}
 .field{display:block;width:100%;border:1px solid #a1adff38;border-radius:9px;background:#080e20a8;padding:10px 13px;color:#f4f5ff;outline:none;font-size:14px;line-height:1.55}
 .field:focus{border-color:#9781ff}.field::placeholder{color:#7c87a6}textarea.field{resize:vertical;min-height:88px}select.field option{background:#11182d}

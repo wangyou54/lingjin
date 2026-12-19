@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MenuButton from '../MenuButton.vue'
+import OrbitSelect from '../OrbitSelect.vue'
 import {computed,ref} from 'vue'
 import {ArrowUp,ArrowUpRight,ChevronRight,ChevronDown,Feather,FileText,BookOpen,PenLine,BookMarked,Plus,Sparkles,MessagesSquare,History,UsersRound,Globe2,Waypoints,ScrollText,Image,LibraryBig,X,Check,Lightbulb,ScanText,NotebookPen,TextCursorInput} from 'lucide-vue-next'
 import {words,lengthOf,ago} from '../library'
@@ -7,7 +9,7 @@ import type {Book} from '../types'
 import type {Chapter,Page,AiTask} from './schema'
 const props=defineProps<{book:Book,chapter:Chapter,busy:boolean}>()
 const emit=defineEmits<{go:[p:Page,key?:string],chapter:[id:string],new:[],ai:[task?:AiTask,sendNow?:boolean],history:[],members:[],notify:[text:string]}>()
-const prompt=ref(''),chooser=ref(false)
+const prompt=ref('')
 const shots=[['月下山河','/valley.png'],['星夜远行','/night.png']]
 const scene=computed(()=>props.book.studio.backdrop==='stars'||(!props.book.studio.backdrop&&/科幻|星际|都市/.test(props.book.genre))?1:0)
 const entries=computed(()=>[
@@ -43,10 +45,10 @@ const chat=computed(()=>models.value.filter(m=>m.kind==='chat'))
     <div class="totals"><span><FileText/>{{words(book).toLocaleString()}} 字</span><span><BookOpen/>{{book.chapters.length}} 章</span><span>上次编辑于 {{ago(book.updatedAt)}}</span></div>
     <div class="buttons"><button class="at-btn" @click="emit('chapter',chapter.id)"><Feather :size="17"/>继续创作<ChevronRight :size="16"/></button><button class="at-btn secondary" @click="emit('new')"><Plus :size="18"/>新建章节</button></div>
    </div>
-   <button class="change" aria-label="切换场景" title="切换场景" @click="chooser=!chooser"><Image :size="16"/></button>
-   <div v-if="chooser" class="at-popup theme-picker">
-    <button v-for="([name,img],i) in shots" :key="name" @click="book.studio.backdrop=i?'stars':'valley';chooser=false"><img :src="img" alt="">{{name}}<Check v-if="scene===i"/></button>
-   </div>
+   <MenuButton class="change" label="切换场景" title="切换场景">
+    <template #trigger><Image :size="16"/></template><b>作品背景</b>
+    <button v-for="([name,img],i) in shots" :key="name" @click="book.studio.backdrop=i?'stars':'valley'"><img :src="img" alt="">{{name}}<Check class="mark" v-if="scene===i"/></button>
+   </MenuButton>
   </section>
   <div class="workspace">
    <section class="chapters">
@@ -66,7 +68,7 @@ const chat=computed(()=>models.value.filter(m=>m.kind==='chat'))
      <textarea v-model="prompt" ref="entry" aria-label="AI 创作指令" placeholder="想让 AI 帮你写点什么？" @keydown.enter="e=>{if(!e.shiftKey&&!e.isComposing){e.preventDefault();send()}}"></textarea>
      <div class="cmds">
       <button class="group-at" @click="emit('members')"><MessagesSquare :size="15"/>协作成员</button>
-      <label class="model-at" v-if="chat.length">{{selected()?.name}}<ChevronDown :size="13"/><select v-model="prefs.chat" aria-label="对话模型"><option value="">自动选择</option><option v-for="m of chat" :key="m.id" :value="m.id">{{m.name}} · {{m.channel}} · {{m.rate}} 分/千 tokens</option></select></label>
+      <OrbitSelect compact v-if="chat.length" label="对话模型" v-model="prefs.chat" :items="[{value:'',label:'自动选择',hint:selected()?.name},...chat.map(m=>({value:m.id,label:m.name,hint:m.channel+' · '+m.rate+' 分/千 tokens'}))]"/>
       <span class="local-at" v-else>模型暂不可用</span>
       <button class="send-at" aria-label="发送创作指令" @click="send()"><ArrowUp :size="19"/></button>
      </div>
@@ -123,7 +125,7 @@ h2 :deep(svg){width:20px;height:20px;color:#bca6ff}
 .compose:focus-within{border-color:#af8fff}
 .compose textarea{flex:1;width:100%;min-height:44px;outline:none;resize:none;border:none;background:none;line-height:1.7;font-size:15px;padding:0}
 .compose textarea::placeholder{color:#9394ab}.cmds{gap:14px;color:#afb0c9;font-size:13px;margin-top:6px}
-.model-at{position:relative;gap:7px;max-width:44%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.model-at select{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.model-at option{background:#171829}
+
 .cmds button{gap:6px}.group-at{margin-right:auto}.group-at svg{color:#b89dfd}
 .cmds .send-at{color:#fff;border-radius:10px;width:32px;height:32px;justify-content:center;background:linear-gradient(130deg,#7455e6,#a183fe)}
 .quick{gap:9px;margin-top:13px;flex-wrap:wrap}.quick button{font-size:13px;gap:7px;border:1px solid #a095f22b;background:#9784ff0d;padding:7px 13px;border-radius:20px;color:#cbcae0}.quick button svg{color:#bbabff}

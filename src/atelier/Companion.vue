@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrbitSelect from '../OrbitSelect.vue'
 import {computed,nextTick,ref,onBeforeUnmount,watch} from 'vue'
 import {ArrowUp,ArrowUpRight,BookOpen,Check,ChevronDown,ChevronLeft,ChevronRight,Clipboard,Feather,Files,History,Lightbulb,LoaderCircle,Maximize2,Minimize2,Orbit,Paperclip,Plus,ScanText,Settings2,Sparkles,Square,Trash2,UsersRound,X} from 'lucide-vue-next'
 import {account,models,prefs,request,selected} from '../api'
@@ -18,7 +19,7 @@ const team=computed(()=>studio.agents.filter(a=>members.value.includes(a.id)))
 const roomId=computed(()=>team.value.map(a=>a.id).join('_'))
 const conversation=computed(()=>studio.rooms[roomId.value]||[])
 const visible=ref(false),expanded=ref(false)
-type Tool='people'|'quotes'|'models'|'preview'|'history'|''
+type Tool='people'|'quotes'|'preview'|'history'|''
 const tool=ref<Tool>('')
 const composing=ref(false),candidate=ref(''),description=ref(''),editing=ref('')
 const target=ref<AiTask>({prompt:'',chapterId:props.chapterId})
@@ -36,7 +37,7 @@ const sources=computed(()=>references(props.book,target.value))
 const chosen=computed(()=>sources.value.filter(s=>!omitted.value.includes(s.key)))
 const recent=computed(()=>conversation.value.filter(m=>m.kind==='user'||m.kind==='reply').slice(-6))
 const displayTarget=computed(()=>labelOf(props.book,target.value))
-const tools={people:'协作成员',quotes:'引用范围',models:'对话模型',preview:'审阅写入内容',history:'历史对话'}
+const tools={people:'协作成员',quotes:'引用范围',preview:'审阅写入内容',history:'历史对话'}
 const examples=computed(()=>[
   ['构思转折','','为当前场景设计两个出乎意料又合情合理的转折。'],
   ['接写一段','续写','根据前文续写约 300 字，直接输出正文。'],
@@ -221,7 +222,7 @@ async function copy(text:string){
   <header>
    <span class="mark"><Sparkles :size="18"/></span>
    <b>AI 协作</b>
-   <button class="mode" @click="chooseTool('models')" :disabled="!!running">{{activeModel?.name||'暂无模型'}}<ChevronDown/></button>
+   <OrbitSelect compact label="协作模型" v-model="prefs.chat" :disabled="!!running||noModel" :items="[{value:'',label:noModel?'暂无模型':'自动选择',hint:activeModel?.name},...available.map(m=>({value:m.id,label:m.name,hint:m.provider+' / '+m.channel+' · '+m.rate+' 分/千 tokens'}))]"/>
    <span class="space"></span>
    <button title="历史对话" :disabled="!!running" @click="chooseTool('history')"><History/></button>
    <button class="screen" :title="expanded?'恢复窗口':'展开窗口'" @click="expanded=!expanded"><Minimize2 v-if="expanded"/><Maximize2 v-else/></button>
@@ -257,10 +258,6 @@ async function copy(text:string){
    <button v-for="r in rooms" :key="r.id" class="choice item" :class="{on:roomId===r.id}" @click="members=r.agents.map(a=>a.id);chooseTool('')" :disabled="!r.agents.length">
     <UsersRound/><span>{{r.label}} · {{r.lines.length}} 条<small>{{brief(r.lines.at(-1)?.content||'',80)}}</small></span><ChevronRight/>
    </button>
-  </div>
-  <div v-else-if="tool==='models'" class="scroll pad">
-    <p class="explain">可用积分 {{account.points.toLocaleString()}}。{{noModel?'暂无可用模型。':'切换会同步更新默认写作模型。'}}</p>
-    <button v-for="m in available" :key="m.id" class="choice item" :class="{on:m.id===activeModel?.id}" @click="prefs.chat=m.id;chooseTool('')"><Orbit/><span>{{m.name}}<small>{{m.provider}} · {{m.channel}} · {{m.rate}} 积分 / 千 tokens</small></span><Check v-if="m.id===activeModel?.id"/></button>
   </div>
   <div v-else-if="tool==='preview'&&preview" class="scroll pad review">
     <p class="explain">{{draft?.speaker}} <span>→</span> {{labelOf(book,preview)}} · {{operation}}</p>

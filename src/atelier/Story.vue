@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrbitSelect from '../OrbitSelect.vue'
 import {computed,ref,watch} from 'vue'
 import {Plus,GripVertical,Feather,ArrowRight,ChevronDown,Check,Trash2,Layers,Waypoints,BookOpen,NotebookPen,Sparkles,X,ArrowUp,ArrowDown} from 'lucide-vue-next'
 import type {Book} from '../types'
@@ -123,8 +124,8 @@ function addThread(){
    <header><h2>情节卡</h2><button type="button" @click="draft=undefined"><X :size="19"/></button></header>
    <label>标题<input autofocus class="at-field" required v-model="draft.title" placeholder="这场戏发生了什么？"></label>
    <label>场景内容<textarea class="at-field" rows="4" v-model="draft.body" placeholder="人物动机、冲突和结果…"></textarea></label>
-   <label>情节阶段<select class="at-field" v-model="draft.stage"><option v-for="s of stages" :key="s">{{s}}</option></select></label>
-   <label>关联章节<select class="at-field" v-model="draft.chapterId"><option value="">暂不关联</option><option v-for="c of book.chapters" :key="c.id" :value="c.id">{{c.title}}</option></select></label>
+   <label>情节阶段<OrbitSelect label="情节阶段" v-model="draft.stage" :items="stages.map(s=>({label:s,value:s}))"/></label>
+   <label>关联章节<OrbitSelect label="关联章节" v-model="draft.chapterId" :items="[{value:'',label:'暂不关联'},...book.chapters.map(c=>({value:c.id,label:c.title||'未命名章节'}))]"/></label>
    <footer><button v-if="scenes.some(s=>s.id===draft?.id)" class="delete" type="button" @click="remove"><Trash2 :size="15"/>{{discard?'确认删除':'删除'}}</button><button class="at-btn secondary" type="button" @click="draft=undefined">取消</button><button class="at-btn" :disabled="!draft.title.trim()">保存卡片</button></footer>
   </form>
  </div>

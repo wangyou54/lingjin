@@ -1,3 +1,4 @@
+import { smtp, RegistrationMail } from './mail.mjs'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { ApiError, ensure, integer, localSecret } from './core.mjs'
 import { Auth } from './auth.mjs'
 import { chat, discover, image } from './provider.mjs'
+import { Desktop } from './desktop.mjs'
 import { Store } from './store.mjs'
 
 const jsonType = 'application/json; charset=utf-8'
@@ -50,8 +52,16 @@ async function readJson(req, maxMiB = 2) {
 
 async function api(req, res, url, auth, adminHash) {
   const route = `${req.method} ${url.pathname}`
+  if (route === 'GET /api/desktop/releases') return auth.desktop.list()
   if (route === 'GET /api/health') return { ok: true }
   if (route === 'GET /api/session') return auth.describe(auth.session(req))
+  if (route === 'POST /api/auth/code') {
+    ensure(auth.mail, '未启用邮箱验证', 404)
+    const { email } = await readJson(req, 0.01)
+    auth.limit('mail:' + auth.address(req), 3)
+    auth.limit('mail-global', 30)
+    return auth.mail.issue(email)
+  }
   if (route === 'POST /api/auth/logout') return auth.logout(req, res)
   if (route === 'POST /api/auth/register' || route === 'POST /api/auth/login') {
     return auth.authorize(req, res, await readJson(req, 0.01), route.endsWith('/register'))
@@ -85,6 +95,12 @@ async function api(req, res, url, auth, adminHash) {
   if(!admin && ['POST /api/redeem','POST /api/image','POST /api/chat'].includes(route))
     auth.limit(route+':'+store.userId,route.endsWith('redeem')?10:30)
   switch (route) {
+    case 'POST /api/desktop/seen': {
+      auth.limit('desktop:'+store.userId,20)
+      return auth.desktop.seen(store,(await readJson(req,0.01)).version)
+    }
+    case 'GET /api/admin/desktop': return auth.desktop.dashboard()
+    case 'POST /api/admin/desktop': return auth.desktop.manage(await readJson(req,0.05),auth.address(req))
     case 'GET /api/security': {
       const events=store.events().filter(e=>['注册','登录成功','登录失败','退出登录','修改密码','退出其他设备'].includes(e.action))
       return {events,ip:auth.address(req)}
@@ -199,6 +215,7 @@ export async function startServer({
   staticDir = fileURLToPath(new URL('../dist/', import.meta.url)),
   adminPassword = process.env.ADMIN_PASSWORD,
   multiUser = true,
+  sendMail = smtp(),
   origin = process.env.XINGGUI_ORIGIN
 } = {}) {
   integer(port, '端口', 0, 65535)
@@ -212,6 +229,8 @@ export async function startServer({
   const adminHash = digest(`Bearer ${password}`)
   const store = new Store(dataDir)
   const auth = new Auth(store, multiUser, publicOrigin)
+  if (multiUser && sendMail) auth.mail = new RegistrationMail(store.db, sendMail)
+  auth.desktop=new Desktop(store)
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
@@ -220,6 +239,7 @@ export async function startServer({
       auth.checkOrigin(req)
       const url = URL.parse(req.url, 'http://localhost')
       ensure(url, '无效地址')
+      if(req.method==='GET'&&url.pathname==='/api/desktop/stream')return auth.desktop.subscribe(req,res,auth)
       if (url.pathname.startsWith('/api/')) {
         sendJson(res, 200, await api(req, res, url, auth, adminHash))
       } else {

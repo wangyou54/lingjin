@@ -1,19 +1,22 @@
 <script setup lang="ts">
+import OrbitSelect from '../OrbitSelect.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
   Activity, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, BookOpen, Box, Check,
   ChevronRight, CircleAlert, CircleDollarSign, Copy, Download, Eye, EyeOff, KeyRound,
   LockKeyhole, LogOut, Network, Pencil, Plus, RefreshCw, Search, Settings2, ShieldCheck,
-  Store, Ticket, Trash2, UsersRound, Wallet,
+  Store, Ticket, Monitor, Trash2, UsersRound, Wallet,
 } from 'lucide-vue-next'
 import AdminDialog from './AdminDialog.vue'
 import ChannelEditor from './ChannelEditor.vue'
+import DesktopAdmin from './DesktopAdmin.vue'
 import Users from './Users.vue'
 import Pager from './Pager.vue'
 import { createClient, errorText, formatDate, matches, modelData, sessionMode, type AdminState, type Channel, type Connection, type Model, type RegisteredUser } from './api'
 import './admin.css'
 
 const tabs = {
+  desktop:{label:'桌面端管理',icon:Monitor,caption:'发布 Windows 版本，推送更新提醒并维护更新日志。'},
   users: {label:'用户管理',icon:UsersRound,caption:'按账号或 IP 查找用户，管理会员、积分与登录权限。'},
   events: {label:'安全日志',icon:ShieldCheck,caption:'查看登录、注册及敏感操作的时间、来源 IP 和操作原因。'},
   channels: { label: '渠道管理', icon: Network, caption: '配置各供应商的 API，测试连接并拉取可用模型。' },
@@ -25,6 +28,7 @@ const tabs = {
 type Tab = keyof typeof tabs
 const groups: { title: string; ids: Tab[] }[] = [
   { title: '账户安全', ids: ['users','events'] },
+  { title: '软件更新',ids:['desktop'] },
   { title: '模型服务', ids: ['channels', 'models'] },
   { title: '会员运营', ids: ['codes', 'shop', 'ledger'] },
 ]
@@ -77,13 +81,13 @@ const unused = computed(() => codes.value.filter(c => !c.usedAt).map(c => c.code
 const history = computed(() => state.value?.account.history.filter(r => matches(query.value, r.reason)
   && (!filter.value || (filter.value === 'in' ? r.delta > 0 : r.delta < 0))) || [])
 const count = computed(() => ({ channels: channels.value.length, models: filteredModels.value.length,
-  users:0, events:0,codes: codes.value.length, shop: 0, ledger: history.value.length })[active.value])
+  desktop:0,users:0, events:0,codes: codes.value.length, shop: 0, ledger: history.value.length })[active.value])
 const filters = computed(() => ({
   channels: [['enabled', '已启用'], ['disabled', '已停用']],
   models: [['chat', '文本'], ['image', '图片']],
   codes: [['unused', '未兑换'], ['used', '已兑换']],
   ledger: [['in', '收入'], ['out', '支出']],
-  shop: [], users:[],events:[],
+  desktop:[],shop: [], users:[],events:[],
 })[active.value])
 const memberUntil = computed(() => {
   const until = state.value?.account.memberUntil
@@ -174,12 +178,6 @@ async function refresh(login = false, switchTo?: number) {
   } finally {
     busy.value = false
   }
-}
-function switchAccount(event: Event) {
-  const select = event.target as HTMLSelectElement
-  const id = Number(select.value)
-  select.value = String(userId.value)
-  refresh(false, id)
 }
 async function mutate(action: () => Promise<unknown>, message: string, next: '' | 'issued' = '') {
   if (busy.value) return
@@ -343,7 +341,8 @@ function adjustPoints() {
             <button v-if="active === 'ledger'" class="xa-btn xa-primary" :disabled="busy || !hasAccount" @click="adjustment = { sign: 1, value: 100, reason: '' }; modal = 'points'"><CircleDollarSign />调整积分</button>
           </div>
           <p v-if="error" class="xa-error" role="alert"><CircleAlert />{{ error }}</p>
-          <Users v-if="active==='users'||active==='events'" :users="users" :request="request" :logs="active==='events'" @ledger="refresh(false,$event)" @toast="notify" @refresh="refresh()"/>
+          <DesktopAdmin v-if="active==='desktop'" :request="request" :source="state" @toast="notify"/>
+          <Users v-else-if="active==='users'||active==='events'" :users="users" :request="request" :logs="active==='events'" @ledger="refresh(false,$event)" @toast="notify" @refresh="refresh()"/>
           <div v-else-if="active === 'shop'" class="xa-shop">
             <form class="xa-panel xa-stack" @submit.prevent="mutate(() => request('settings', { shopUrl: shopUrl.trim() }), '已保存商店设置')">
               <div class="xa-row"><Store /><h2>第三方商店</h2></div>
@@ -372,9 +371,7 @@ function adjustPoints() {
           <template v-else>
             <div v-if="active === 'ledger' && currentUser" class="xa-panel xa-user-picker xa-between">
               <label for="xa-user" class="xa-row"><UsersRound />选择账户（{{ users.length }}）</label>
-              <select id="xa-user" :value="userId" :disabled="busy" @change="switchAccount">
-                <option v-for="u in users" :key="u.id" :value="u.id">@{{ u.username }} · {{ u.name }} · {{ u.points.toLocaleString() }} 积分</option>
-              </select>
+              <OrbitSelect id="xa-user" label="选择账户" :model-value="userId" :disabled="busy" @update:model-value="refresh(false,Number($event))" :items="users.map(u=>({value:u.id,label:'@'+u.username+' · '+u.name,hint:'#'+u.id+' · '+u.points.toLocaleString()+' 积分'}))"/>
               <span class="xa-muted">{{ memberUntil }}</span>
             </div>
             <div class="xa-stats">
@@ -389,13 +386,8 @@ function adjustPoints() {
                     :placeholder="{ channels: '搜索渠道、供应商或地址', models: '搜索模型、渠道或供应商', codes: '搜索兑换码', ledger: '搜索变动原因' }[active]" />
                 </div>
                 <div class="xa-row">
-                  <select v-if="active === 'codes' && offers.length > 1" v-model="offer" aria-label="按兑换权益筛选">
-                    <option value="">全部权益</option>
-                    <option v-for="item in offers" :key="item" :value="item">{{ item }}</option>
-                  </select>
-                  <select v-model="filter" aria-label="筛选"><option value="">全部</option>
-                    <option v-for="[id, label] in filters" :key="id" :value="id">{{ label }}</option>
-                  </select>
+                  <OrbitSelect v-if="active==='codes'&&offers.length>1" v-model="offer" label="按兑换权益筛选" :items="[{value:'',label:'全部权益'},...offers.map(o=>({value:o,label:o}))]"/>
+                  <OrbitSelect v-model="filter" label="筛选" :items="[{value:'',label:'全部'},...filters.map(([value,label])=>({value,label}))]"/>
                 </div>
               </div>
               <div v-if="!count" class="xa-empty">
@@ -479,7 +471,7 @@ function adjustPoints() {
       <AdminDialog v-else-if="modal === 'rate' && currentModel" title="编辑模型" :busy="busy" :error="dialogError" @close="modal = ''">
         <form id="xa-rate" class="xa-stack" @submit.prevent="saveRate">
           <strong>{{ currentModel.name }}</strong>
-          <label>类型<select v-model="currentModel.kind"><option value="chat">文本</option><option value="image">图片</option></select></label>
+          <label>类型<OrbitSelect label="类型" v-model="currentModel.kind" :items="[{value:'chat',label:'文本'},{value:'image',label:'图片'}]"/></label>
           <label>{{ currentModel.kind === 'image' ? '每张图片积分' : '每千 token 积分' }}
             <input v-model.number="currentModel.rate" type="number" min="1" max="1000000" required />
           </label>
@@ -518,7 +510,7 @@ function adjustPoints() {
         <form id="xa-points" class="xa-stack" @submit.prevent="adjustPoints">
           <p>{{ state.account.name }} <strong v-if="currentUser">@{{ currentUser.username }}</strong> · 当前余额 {{ state.account.points.toLocaleString() }}</p>
           <div class="xa-grid">
-            <label>操作<select v-model="adjustment.sign"><option :value="1">增加</option><option :value="-1">扣减</option></select></label>
+            <label>操作<OrbitSelect label="操作" v-model="adjustment.sign" :items="[{value:1,label:'增加'},{value:-1,label:'扣减'}]"/></label>
             <label>调整积分<input v-model.number="adjustment.value" type="number" min="1" :max="adjustment.sign === 1 ? 1000000 : Math.min(1000000, state.account.points)" required /></label>
           </div>
           <label>变动原因<input v-model="adjustment.reason" maxlength="80" placeholder="如 退款或活动补发" required /></label>
