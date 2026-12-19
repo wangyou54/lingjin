@@ -22,8 +22,12 @@ export function ago(t:number){
 export function newBook(title:string,genre:string,intro='',notes:Record<string,string>={}):Book{
  return {id:uid(),title,genre,author:account.name,cover:'',intro,updatedAt:Date.now(),chapters:[{id:uid(),title:'第一章',content:''}],notes:{'书名':title,'题材':genre,'简介':intro,...notes}}
 }
+const revisions=new Map<string,number>()
 export async function loadBooks(){
  const [res,voices]=await Promise.all([request('books'),request('styles')])
+ if(hasUnsaved())return
+ revisions.clear()
+ for(const book of res.books)revisions.set(book.id,book.updatedAt)
  books.value=res.books.sort((a:Book,b:Book)=>b.updatedAt-a.updatedAt)
  styles.value=voices.styles
 }
@@ -48,13 +52,20 @@ export function saveBook(book:Book){
  else books.value.unshift(book)
  books.value.sort((a,b)=>b.updatedAt-a.updatedAt)
  pendingWrites++
- const job=queue.then(()=>request('books/'+encodeURIComponent(book.id),book,'PUT'))
+ const job=queue.then(async()=>{
+  const base=revisions.get(book.id)??0
+  book.updatedAt=Math.max(base+1,book.updatedAt)
+  const version=book.updatedAt
+  await request('books/'+encodeURIComponent(book.id),{...book,_baseUpdatedAt:base},'PUT')
+  revisions.set(book.id,version)
+ })
  queue=job.then(()=>{failedWrites.delete(book.id)},()=>{failedWrites.add(book.id)}).finally(()=>{pendingWrites--})
  return job
 }
 export async function removeBook(book:Book){
  await queue
- await request('books/'+encodeURIComponent(book.id),undefined,'DELETE')
+ await request('books/'+encodeURIComponent(book.id)+'?baseUpdatedAt='+(revisions.get(book.id)??0),undefined,'DELETE')
+ revisions.delete(book.id)
  failedWrites.delete(book.id)
  books.value=books.value.filter(b=>b.id!==book.id)
 }

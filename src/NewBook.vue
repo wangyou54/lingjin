@@ -41,11 +41,15 @@ async function read(file?:File){
      const b:Book=JSON.parse(await file.text())
      if(!b.title||typeof b.title!=='string'||!b.notes||!Array.isArray(b.chapters)||!b.chapters.every(c=>typeof c.title==='string'&&typeof c.content==='string'&&typeof c.id==='string')||Object.values(b.notes).some(v=>typeof v!=='string'))throw Error('需要AI 小说创作台导出的 JSON 备份')
      if(['author','intro','genre','cover'].some(k=>typeof b[k]!=='string')||Array.isArray(b.notes)||typeof b.notes!=='object')throw Error('备份中的作品信息无效')
+     if(new Set(b.chapters.map(c=>c.id)).size!==b.chapters.length||b.chapters.some(c=>!c.id))throw Error('备份中存在无效或重复的章节编号')
      const ws=b.studio
      const strings=(obj:any,keys:string[])=>obj&&keys.every(k=>typeof obj[k]==='string')
      if(ws&&(!Array.isArray(ws.agents)||!ws.agents.length||!ws.agents.every((a:any)=>strings(a,['id','name','role','color']))||
        !Array.isArray(ws.archived)||!ws.archived.every((c:any)=>strings(c,['id','title','content']))||
        !ws.rooms||typeof ws.rooms!=='object'||Array.isArray(ws.rooms)||!Object.values(ws.rooms).every(lines=>Array.isArray(lines)&&lines.every(l=>strings(l,['id','speaker','content','kind'])))))throw Error('备份中的工作区无效')
+     if(ws && ((ws.scenes!=null&&(!Array.isArray(ws.scenes)||!ws.scenes.every((s:any)=>strings(s,['id','title','body','chapterId','stage']))))||
+        (ws.editions!=null&&(!Array.isArray(ws.editions)||!ws.editions.every((v:any)=>strings(v,['id','title','content'])&&Number.isFinite(v.at))))||
+        (ws.mapUrl!=null&&typeof ws.mapUrl!=='string')||ws.agents.some((a:any)=>Object.hasOwn(Object.prototype,a.id))))throw Error('备份中的情节、版本或助手数据无效')
      if(b.generation&&(!Number.isInteger(b.generation.total)||b.generation.total>300||b.generation.total<1||!Number.isInteger(b.generation.per)||b.generation.per>10000||b.generation.per<100))delete b.generation
      backup.value=b;title.value=b.title;genre.value=b.genre;author.value=b.author;intro.value=b.intro;cover.value=b.cover
      style.value=b.notes['风格']||'';data.value=b.chapters

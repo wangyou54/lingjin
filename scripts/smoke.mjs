@@ -127,7 +127,7 @@ try {
   await back()
   await page.reload()
   await page.getByRole('heading', { name: manual, exact: true }).click()
-  await button('继续创作')
+  await editor.waitFor()
   assert.equal(await editor.inputValue(), draft.content)
   await checkBook(manual, [draft])
   await back()
@@ -155,8 +155,8 @@ try {
     await editor.waitFor()
     await checkBook(entry.title, entry.chapters)
     for (const chapter of entry.chapters) {
-      await page.getByRole('button',{name:'章节目录',exact:true}).click()
-      await page.locator('.jump').filter({ hasText: chapter.title }).click()
+      if(!await page.locator('.catalog').isVisible())await button('显示目录')
+      await page.locator('.tree button').filter({ hasText: chapter.title }).click()
       assert.equal(await editor.inputValue(), chapter.content)
     }
     await back()

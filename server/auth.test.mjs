@@ -52,7 +52,9 @@ async function setup(t, { origin = '', legacy = false } = {}) {
       const setCookie = response.headers.get('set-cookie')
       if (setCookie) {
         assert.match(setCookie, /HttpOnly; SameSite=Strict/)
-        cookie = setCookie.split(';')[0]
+        const updated = setCookie.split(';')[0]
+        if(path==='auth/password')assert.notEqual(updated,cookie)
+        cookie = updated
       }
       return value
     }
@@ -76,6 +78,7 @@ test('账号安全、IP 来源、跨设备退出、封禁、会员调整和文�
   assert.equal(entry.points,0)
   await a('admin/events',undefined,401)
   await a('admin/users/manage',{action:'disable',userId,reason:'无权操作'},401)
+  await a('auth/logout',{},401,'POST',{'x-xinggui-user':'another'})
   await a('auth/revoke',{})
   await b('account',undefined,401)
   await b('auth/login',user)

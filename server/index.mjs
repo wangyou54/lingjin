@@ -106,7 +106,7 @@ async function api(req, res, url, auth, adminHash) {
       const events=store.events().filter(e=>['注册','登录成功','登录失败','退出登录','修改密码','退出其他设备'].includes(e.action))
       return {events,ip:auth.address(req)}
     }
-    case 'POST /api/auth/password': return auth.changePassword(req,store,await readJson(req,0.01))
+    case 'POST /api/auth/password': return auth.changePassword(req,store,await readJson(req,0.01),res)
     case 'POST /api/auth/revoke': return auth.revokeOthers(req,store)
     case 'GET /api/styles': return store.styles()
     case 'POST /api/styles': return store.style(await readJson(req,0.03))
@@ -177,7 +177,7 @@ async function api(req, res, url, auth, adminHash) {
         const input=await readJson(req,32)
         auth.userStore(req).putBook(decode(book[1]),input)
       }
-      else if (book && req.method === 'DELETE') store.deleteBook(decode(book[1]))
+      else if (book && req.method === 'DELETE') store.deleteBook(decode(book[1]),url.searchParams.has('baseUpdatedAt')?Number(url.searchParams.get('baseUpdatedAt')):undefined)
       else if (channel){store.deleteChannel(decode(channel[1]));store.event('删除渠道',auth.address(req),'',null)}
       else if (code){store.revoke(decode(code[1]));store.event('作废兑换码',auth.address(req),'',null)}
       else throw new ApiError(404, '接口不存在')

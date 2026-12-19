@@ -39,7 +39,7 @@ export class Auth {
       ? value : req.socket.remoteAddress
   }
 
-  async changePassword(req,store,{current,password}) {
+  async changePassword(req,store,{current,password},res) {
     this.limit('password:'+store.userId,5)
     ensure(typeof current==='string' && current.length<=128 && typeof password==='string' && password.length>=8 && password.length<=128,'新密码须为 8 至 128 位')
     ensure(current!==password,'新密码不能与旧密码相同')
@@ -49,11 +49,14 @@ export class Auth {
     try{
       ensure(timingSafeEqual(await derivePassword(current,row.salt),row.passwordHash),'当前密码错误',400)
       const salt=randomBytes(16),hash=await derivePassword(password,salt)
+      const fresh=randomBytes(32).toString('base64url')
       store.transaction(()=>{
         ensure(this.session(req)?.id===store.userId,'会话已失效',401)
         ensure(store.db.prepare('UPDATE account SET salt=?,passwordHash=? WHERE id=? AND passwordHash=?').run(salt,hash,store.userId,row.passwordHash).changes,'密码已变更，请重新登录',409)
         this.revokeOthers(req,store,'修改密码')
+        store.db.prepare('UPDATE sessions SET digest=?,expiresAt=? WHERE digest=? AND userId=?').run(hashToken(fresh),Date.now()+sessionLifetime*1000,this.token(req),store.userId)
       })
+      this.setCookie(res,fresh)
       return {ok:true}
     }finally{this.active--}
   }
@@ -121,7 +124,7 @@ export class Auth {
 
   logout(req, res) {
     const session=this.session(req)
-    if(session)this.store.forUser(session.id).event('退出登录',this.address(req))
+    if(session)this.userStore(req).event('退出登录',this.address(req))
     const token = this.token(req)
     if (token) this.store.db.prepare('DELETE FROM sessions WHERE digest=?').run(token)
     this.setCookie(res)

@@ -165,11 +165,24 @@ export class Store {
     }
   }
 
+  checkRevision(id, base, book) {
+    if (base === undefined) return
+    integer(base, '作品版本', 0, Number.MAX_SAFE_INTEGER)
+    const row = this.db.prepare('SELECT updatedAt FROM books WHERE userId=? AND id=?').get(this.userId,id)
+    if (book && row?.updatedAt === book.updatedAt &&
+        this.db.prepare('SELECT content FROM books WHERE userId=? AND id=?').get(this.userId,id)?.content === JSON.stringify(book)) return
+    ensure((row?.updatedAt ?? 0) === base && (!book || book.updatedAt > base),
+      '作品已在其他窗口修改或删除，请先导出当前草稿再刷新。',409)
+  }
+
   putBook(id, book) {
+    const base = book._baseUpdatedAt
+    delete book._baseUpdatedAt
     ensure(id === book.id && id.length <= 256, '作品编号无效')
     integer(book.updatedAt, '修改时间', 1, Number.MAX_SAFE_INTEGER)
     string(book.title, '书名', 1024)
     this.transaction(() => {
+      this.checkRevision(id, base, book)
       const result = this.db.prepare(`
         INSERT INTO books(userId,id,updatedAt,content) VALUES(?,?,?,?) ON CONFLICT(userId,id) DO UPDATE SET
         updatedAt = excluded.updatedAt, content = excluded.content
@@ -180,8 +193,9 @@ export class Store {
     })
   }
 
-  deleteBook(id) {
+  deleteBook(id, base) {
     this.transaction(() => {
+      this.checkRevision(id, base)
       this.db.prepare('DELETE FROM books WHERE userId=? AND id=?').run(this.userId, id)
       this.db.prepare('UPDATE account SET initialized = 1 WHERE id=?').run(this.userId)
     })

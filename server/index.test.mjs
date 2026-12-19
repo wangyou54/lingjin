@@ -97,6 +97,21 @@ test('书架首次初始化、超长正文、过期保存、重启持久化和�
   assert.deepEqual(await request('books'), { books: [], initialized: true })
 })
 
+test('跨窗口保存与删除须核对原版本，重试不会覆盖更新内容',async t=>{
+  const {request}=await fixture(t)
+  const path='books/story'
+  const first={id:'story',title:'初稿',updatedAt:1,_baseUpdatedAt:0}
+  const second={...first,title:'修订',updatedAt:2,_baseUpdatedAt:1}
+  await request(path,first,200,'PUT')
+  await request(path,second,200,'PUT')
+  await request(path,second,200,'PUT')
+  await request(path,{...second,title:'另一稿',updatedAt:3},409,'PUT')
+  await request(path+'?baseUpdatedAt=1',undefined,409,'DELETE')
+  assert.deepEqual((await request('books')).books,[{id:'story',title:'修订',updatedAt:2}])
+  await request(path+'?baseUpdatedAt=2',undefined,200,'DELETE')
+  await request(path,second,409,'PUT')
+})
+
 async function upstream(t) {
   const key = 'private-test-token'
   const requests = []

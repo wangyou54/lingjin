@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import {onMounted,onBeforeUnmount,ref} from 'vue'
+import {onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {LibraryBig,Feather,ChartNoAxesCombined,Sparkles} from 'lucide-vue-next'
 import {surface,paintSun,rings} from './orbits'
 import {prefs} from './api'
 
+const props=defineProps<{paused?:boolean}>()
 const emit=defineEmits<{go:[string]}>()
 const area=ref<HTMLDivElement>(),canvas=ref<HTMLCanvasElement>()
 const buttons:HTMLButtonElement[]=[]
@@ -18,6 +19,8 @@ const planets=[
  {name:'',key:'',kind:'ice',d:476,a:3.24,r:11,color:'#849dff'},
  {name:'',key:'',kind:'rose',d:476,a:6.31,r:10,color:'#f0c6ff'},
 ]
+let redraw=()=>{}
+let cleanup=()=>{}
 let frame=0,angle=0,start=0,drag=false,tilt=.427,baseY=0,over=-1
 function down(e:PointerEvent){
  if((e.target as HTMLElement).closest('button'))return
@@ -26,18 +29,26 @@ function down(e:PointerEvent){
 function move(e:PointerEvent){
  if(!drag)return
  angle+=(e.clientX-start)/430;start=e.clientX
- tilt=Math.max(.32,Math.min(.495,tilt+(e.clientY-baseY)/720));baseY=e.clientY
+ tilt=Math.max(.32,Math.min(.495,tilt+(e.clientY-baseY)/720));baseY=e.clientY;redraw()
 }
-function reset(){angle=0;tilt=.427}
+function reset(){angle=0;tilt=.427;redraw()}
 defineExpose({reset})
 onMounted(()=>{
  const ctx=canvas.value!.getContext('2d')!
  const sun=surface('sun',1),textures=planets.map(p=>surface(p.kind,Math.cos(p.a)>0?-1:1))
  let last=0,t=0,prior=''
+ let visible=true
+ const motion=matchMedia('(prefers-reduced-motion: reduce)')
+ redraw=()=>{
+  if(!frame&&visible&&!document.hidden&&!props.paused)frame=requestAnimationFrame(draw)
+ }
  function draw(now:number){
-  frame=requestAnimationFrame(draw)
-  if(!drag&&now-last<39)return
-  if(prefs.motion&&!drag&&over===-1)t+=Math.min(50,now-last)/1000
+  frame=0
+  if(!visible||document.hidden||props.paused)return
+  const animate=prefs.motion&&!motion.matches&&!drag&&over===-1
+  if(animate)redraw()
+  if(animate&&now-last<39)return
+  if(animate)t+=Math.min(50,now-last)/1000
   last=now
   const w=area.value!.clientWidth,h=area.value!.clientHeight,dpr=Math.min(2,window.devicePixelRatio*1.25)
   if(!w||!h)return
@@ -89,21 +100,34 @@ onMounted(()=>{
     }
   }
  }
- frame=requestAnimationFrame(draw)
+ const visibility=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;redraw()})
+ const resize=new ResizeObserver(redraw)
+ visibility.observe(area.value!)
+ resize.observe(area.value!)
+ watch(()=>[prefs.motion,props.paused],redraw)
+ motion.addEventListener('change',redraw)
+ document.addEventListener('visibilitychange',redraw)
+ cleanup=()=>{
+  cancelAnimationFrame(frame)
+  resize.disconnect();visibility.disconnect()
+  motion.removeEventListener('change',redraw)
+  document.removeEventListener('visibilitychange',redraw)
+ }
+ redraw()
 })
-onBeforeUnmount(()=>cancelAnimationFrame(frame))
+onBeforeUnmount(()=>cleanup())
 </script>
 <template>
- <div ref="area" class="solar" @pointerdown="down" @pointermove="move" @lostpointercapture="drag=false" @dblclick="reset" title="拖动旋转星系，双击复位">
+ <div ref="area" class="solar" @pointerdown="down" @pointermove="move" @lostpointercapture="drag=false;redraw()" @dblclick="reset" title="拖动旋转星系，双击复位">
   <canvas ref="canvas"></canvas>
-  <button v-for="(p,i) in planets.slice(0,4)" :key="p.kind" :ref="el=>buttons[i]=el as HTMLButtonElement" @mouseenter="over=i" @mouseleave="over=-1" @click="emit('go',p.key)" :title="p.name" :style="{'--starlight':p.color}">
+  <button v-for="(p,i) in planets.slice(0,4)" :key="p.kind" :ref="el=>buttons[i]=el as HTMLButtonElement" @mouseenter="over=i;redraw()" @mouseleave="over=-1;redraw()" @click="emit('go',p.key)" :title="p.name" :style="{'--starlight':p.color}">
    <span><component :is="p.icon" :size="15"/>{{p.name}}</span>
   </button>
   <button class="sun" title="AI 一键开书" aria-label="AI 一键开书" @click="emit('go','auto')"><span>AI 一键开书</span></button>
  </div>
 </template>
 <style scoped>
-.solar{position:absolute;inset:10% 0 8% 36%;cursor:grab;touch-action:none;user-select:none;mask-image:linear-gradient(90deg,transparent,#000 9%,#000 93%,transparent)}
+.solar{position:absolute;inset:10% 0 8% 36%;cursor:grab;touch-action:pan-y;user-select:none;mask-image:linear-gradient(90deg,transparent,#000 9%,#000 93%,transparent)}
 .solar:active{cursor:grabbing}
 canvas{width:100%;height:100%;position:absolute;top:0;left:0;mask-image:linear-gradient(180deg,transparent,#000 9%,#000 88%,transparent)}
 button{position:absolute;padding:0;transform:translateX(-50%);outline-offset:3px}

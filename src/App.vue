@@ -11,7 +11,7 @@ import {ago,books,loadBooks,removeBook,saveBook,words} from './library'
 import type {Book} from './types'
 import Solar from './Solar.vue'
 const Admin=defineAsyncComponent(()=>import('./admin/Admin.vue'))
-const Atelier=defineAsyncComponent(()=>import('./atelier/Atelier.vue'))
+const Studio=defineAsyncComponent(()=>import('./workspace/Studio.vue'))
 const NewBook=defineAsyncComponent(()=>import('./NewBook.vue'))
 const Styles=defineAsyncComponent(()=>import('./Styles.vue'))
 const Ranking=defineAsyncComponent(()=>import('./Ranking.vue'))
@@ -67,7 +67,7 @@ async function confirmDelete(){
  try{await removeBook(remove.value);remove.value=undefined;notify('作品已删除')}
  catch(e){fail(e as Error)}
 }
-function chapter(b:Book){return b.chapters.find(c=>c.id===localStorage.getItem(storageKey('ws-chapter-'+b.id)))||b.chapters.at(-1)}
+function chapter(b:Book){const key=localStorage.getItem(storageKey("ws-chapter-"+b.id));return b.chapters.find(c=>c.id===key)||b.chapters.at(-1)}
 let timer=0
 function disableIntro(){prefs.splash=false;splash.value=false}
 function notify(text:string){toast.value=text;clearTimeout(timer);timer=window.setTimeout(()=>toast.value='',3000)}
@@ -108,7 +108,7 @@ onMounted(async()=>{
 <template>
  <Admin v-if="current==='admin'"/>
  <Landing v-else-if="current==='welcome'" signed @enter="enter"/>
- <Atelier v-else-if="inStudio&&active" :key="active.id" :book="active" :initial="path[2]||'overview'" @back="go(previous)" @route="page=>openBook(active!,page)" @failure="fail"/>
+ <Studio v-else-if="inStudio&&active" :key="active.id" :book="active" :initial="path[2]||'overview'" @back="go(previous)" @failure="fail"/>
  <div v-else-if="!ready&&['atelier','write','create'].includes(current)" class="empty">正在读取作品…</div>
  <div v-else class="shell" :class="{'home-shell':isHome,'still':!prefs.motion}">
   <header class="top">
@@ -141,7 +141,7 @@ onMounted(async()=>{
      <button class="btn glass" @click="openNew('import')"><Upload/>导入作品</button>
     </div>
    </div>
-   <Solar ref="solar" @go="go"/>
+   <Solar ref="solar" :paused="!!modal||!!remove||splash" @go="go"/>
    <button class="rotate-hint" @click="solar?.reset()" title="点击还原视角"><Rotate3D :size="17"/>拖动旋转星系</button>
   </main>
   <section class="page" v-if="isHome||current==='shelf'" :class="{recent:isHome}">
