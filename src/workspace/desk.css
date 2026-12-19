@@ -20,7 +20,7 @@
 .pilot .catalog{padding:12px;border-right:1px solid var(--rule);gap:9px}
 .pilot .line{justify-content:space-between;min-width:0}
 .pilot .catalog strong{padding-left:9px}
-.pilot .finder,.pilot .planning input,.pilot dialog input:not(.orbit-fly input){background:var(--bg);padding:10px;border:1px solid var(--rule);border-radius:8px;color:var(--dim)}
+.pilot .finder,.pilot dialog input:not(.orbit-fly input){background:var(--bg);padding:10px;border:1px solid var(--rule);border-radius:8px;color:var(--dim)}
 .pilot .tree{flex:1;overflow:auto}
 .pilot .tree button{width:100%;justify-content:flex-start;padding:10px;gap:9px}
 .pilot .tree span{overflow:hidden;text-overflow:ellipsis}
@@ -59,20 +59,10 @@
 .pilot .network svg{width:100%;max-height:24vh;display:block}
 .pilot .network text{fill:#e0e8ff;font-size:11px;text-anchor:middle;stroke:#182035;paint-order:stroke;stroke-width:3}
 .pilot .network g[role]{cursor:pointer}
-.pilot .planning{padding:5%;overflow:auto}
-.pilot .planning h2{font-size:21px}
 .pilot .tabs{flex-wrap:wrap;margin:16px 0;gap:4px}
-.pilot .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.pilot .flow article{background:#192133;border:1px solid var(--rule);padding:13px;border-radius:10px}
-.pilot .flow article>b{color:var(--teal)}
-.pilot .flow button{display:block;white-space:normal;overflow-wrap:anywhere;text-align:left;margin-top:10px;width:100%;background:#232e43;padding:14px}
-.pilot .flow strong{display:block;color:#e9eaff}
 .pilot .thread{white-space:normal;overflow-wrap:anywhere;text-align:left;margin-top:10px}
 .pilot .done{text-decoration:line-through;color:var(--teal)}
-.pilot .planning textarea,.pilot dialog textarea,.pilot .notes textarea{background:#1e283c;border:1px solid #36425a;padding:14px;border-radius:8px;height:32vh;margin:11px 0;resize:vertical}
-.pilot .map{position:relative}
-.pilot .map img{width:100%}
-.pilot .map span{position:absolute;background:#121526df;border-radius:4px;padding:3px 7px;transform:translate(-50%,-50%)}
+.pilot dialog textarea,.pilot .notes textarea{background:#1e283c;border:1px solid #36425a;padding:14px;border-radius:8px;height:32vh;margin:11px 0;resize:vertical}
 .pilot dialog{background:#172033;color:#f0f4ff;border:1px solid #44516d;border-radius:14px;width:min(94vw,555px);padding:22px;max-height:85dvh}
 .pilot dialog::backdrop{background:#050817a6;backdrop-filter:blur(6px)}
 .pilot dialog .line{margin-bottom:16px}
@@ -102,3 +92,20 @@
  .pilot footer{gap:5px}.pilot progress{display:none}.pilot footer button.accent{padding:7px}.pilot footer small{font-size:11px}
  .pilot .titleline{margin:12px 4%}
 }
+
+.pilot .tree .定稿,.pilot .source summary{color:var(--teal)}
+.pilot .tree .待审{color:#ffd78e}
+.pilot .source{display:flex;gap:11px;align-items:baseline;padding:12px 0;border-top:1px solid var(--rule)}
+.pilot .source input[type=checkbox]{width:15px;accent-color:var(--tint)}
+.pilot .source details{flex:1;min-width:0;overflow-wrap:anywhere}
+.pilot .source summary{cursor:pointer}
+.pilot dialog textarea.cast{height:90px;margin:5px 0}
+.pilot dialog .network{margin-bottom:12px}
+.pilot .past{border-top:1px solid var(--rule);padding-top:6px;content-visibility:auto}
+.pilot .past button:first-child{color:var(--teal);white-space:normal;overflow-wrap:anywhere;text-align:left}
+.pilot .notes .finder{margin:14px 0 6px}
+.pilot dialog input:focus-visible{border-color:var(--tint)}
+.pilot dialog mark{background:#c6b8ff;color:#101622}
+@media(max-width:360px){.pilot main nav button{padding:4px;font-size:12px}}
+.pilot button.issue{display:block;white-space:normal;overflow-wrap:anywhere;text-align:left;margin:10px 0;background:#202b40;width:100%}
+.pilot .issue b{display:block;margin-bottom:5px}

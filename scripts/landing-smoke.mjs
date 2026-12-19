@@ -39,7 +39,7 @@ try{
  assert.ok(await p.locator('.sky-paint img').evaluate(img=>img.complete&&img.naturalWidth>0))
  assert.ok(await p.locator('.skybar .sky-logo img').evaluate(img=>img.complete&&img.naturalWidth>0))
  assert.ok(await p.locator('.skybar nav').isVisible())
- for(const name of ['AI 创作台','世界构建','文风广场','AI 扫榜'])assert.equal(await p.locator('.sky-cards button',{hasText:name}).count(),1)
+ for(const name of ['AI 创作台','人物图谱','文风广场','AI 扫榜'])assert.equal(await p.locator('.sky-cards button',{hasText:name}).count(),1)
  assert.ok(await fitsViewport())
  await pickFile('landing-desktop.png')
  await p.locator('#tools').scrollIntoViewIfNeeded()

@@ -52,7 +52,7 @@ function applyStart(action:string){
  if(action==='atelier'||action==='codex'){
   const book=books.value[0]
   if(book)openBook(book,action==='codex'?'codex':'overview')
-  else{openNew();if(action==='codex')notify('先创建一本作品，再使用世界构建')}
+  else{openNew();if(action==='codex')notify('先创建一本作品，再使用人物图谱')}
  }
 }
 function fail(e:Error){error.value=e.message}

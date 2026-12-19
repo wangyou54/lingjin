@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import {computed,nextTick,onMounted,onBeforeUnmount,reactive,ref,watch} from 'vue'
-import {ArrowLeft,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,NotebookPen,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
-import {askAI,generateImage,models,prefs,selected} from '../api'
+import {ArrowLeft,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
+import {askAI,models,prefs,selected} from '../api'
 import {storageKey} from '../session'
 import {lengthOf,saveBook,uid} from '../library'
 import type {Book} from '../types'
 import OrbitSelect from '../OrbitSelect.vue'
 import MenuButton from '../MenuButton.vue'
 import Graph from './Graph.vue'
-import {openProject,exportBook,context,type Project,type Scene,type Version} from './project'
+import {openProject,exportBook,context,sources,type Project,type Version} from './project'
 import '../menus.css'
 import './desk.css'
 
@@ -33,9 +33,45 @@ const count=computed(()=>lengthOf(current.value.content))
 const goal=computed(()=>Number(book.generation?.per)||parseInt(book.notes.每章字数||'')||3000)
 const query=ref(''), side=ref(''), quiet=ref(false),size=ref(18)
 const chapters=computed(()=>book.chapters.filter(c=>!query.value||c.title.includes(query.value)||c.content.includes(query.value)))
-const page=ref(props.initial==='story'?'情节编排':props.initial==='codex'?'设定库':'章节正文')
-const note=ref('人物卡片')
-const keys=computed(()=>[...new Set(['人物卡片','人物关系网','世界观','地图','势力','境界','金手指','灵感','风格','大纲','卷纲','伏笔','二创','第二部创作','备忘录',...Object.keys(book.notes).filter(n=>!n.includes('@')&&!['书名','简介','题材'].includes(n))])])
+const status=computed(()=>studio.status[current.value.id]||'草稿')
+const material=computed(()=>sources(book,current.value,studio))
+function toggleSource(label:string){
+ studio.omitted=studio.omitted.includes(label)?studio.omitted.filter(v=>v!==label):[...studio.omitted,label]
+}
+const keyword=ref('')
+const previous=computed(()=>book.chapters.slice(0,index.value).reverse().filter(c=>
+ !keyword.value||c.title.includes(keyword.value)||book.notes['逐章记录@'+c.id]?.includes(keyword.value)))
+function pin(cid:string){
+ const i=studio.pins.indexOf(cid)
+ if(i>=0)studio.pins.splice(i,1)
+ else if(studio.pins.length<5)studio.pins.push(cid)
+}
+const find=ref(''),replacement=ref(''),cursor=ref(0)
+const matches=computed(()=>{
+ const positions:number[]=[]
+ if(find.value){
+  const text=current.value.content
+  for(let i=text.indexOf(find.value);i>=0;i=text.indexOf(find.value,i+find.value.length))positions.push(i)
+ }
+ return positions
+})
+watch(find,()=>cursor.value=0)
+function search(){
+ find.value=selection.value?current.value.content.slice(selection.value.start,selection.value.end):''
+ replacement.value='';cursor.value=0
+ open('查找替换')
+ nextTick(()=>dialog.value?.querySelector('input')?.focus())
+}
+function replaceText(all:boolean){
+ const start=matches.value[cursor.value]
+ if(start===undefined||replacement.value===find.value)return
+ remember('替换前 · '+current.value.title)
+ const text=current.value.content
+ current.value.content=all?text.split(find.value).join(replacement.value):
+  text.slice(0,start)+replacement.value+text.slice(start+find.value.length)
+ selection.value=undefined
+ cursor.value=0
+}
 const inspector=ref('AI 助手'), info=ref(''), saved=ref('已保存'),busy=ref(false)
 const edit=ref<HTMLTextAreaElement>(),dialog=ref<HTMLDialogElement>(),popup=ref('')
 let rev=0,timer=0,disposed=false,pending=Promise.resolve(true)
@@ -67,10 +103,12 @@ async function back(){
 }
 function hotkey(e:KeyboardEvent){
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();store()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&e.target===edit.value){e.preventDefault();search()}
  if(e.key==='Escape'&&!dialog.value?.open){side.value='';quiet.value=false;selection.value=undefined}
 }
 function flush(){if(saved.value==='待保存')store()}
 onMounted(()=>{
+ if(props.initial==='codex')open('人物图谱')
  window.addEventListener('keydown',hotkey);window.addEventListener('xinggui-save',flush)
  window.addEventListener('pagehide',flush)
 })
@@ -84,7 +122,7 @@ function open(name:string){
 }
 function choose(cid:string){
  id.value=cid;localStorage.setItem(key,cid)
- side.value='';page.value='章节正文';selection.value=undefined
+ side.value='';selection.value=undefined
  if(edit.value)edit.value.scrollTop=0
 }
 function add(){
@@ -100,6 +138,7 @@ function move(delta:number){
 }
 function archive(){
  if(book.chapters.length<2)return
+ studio.pins=studio.pins.filter(cid=>cid!==current.value.id)
  studio.archived.unshift(...book.chapters.splice(index.value,1))
  choose(book.chapters.at(-1)!.id)
 }
@@ -113,26 +152,14 @@ function restore(){
  if(!v)return
  if(v.note){
   studio.editions.unshift({id:uid(),at:Date.now(),note:v.note,title:'恢复前 · '+v.note,content:book.notes[v.note]||''})
-  book.notes[v.note]=v.content;note.value=v.note;page.value='设定库'
+  book.notes[v.note]=v.content;info.value='已恢复 · '+v.note
  }else{
   if(!book.chapters.some(c=>c.id===v.chapterId)){info.value='请先从归档恢复章节';dialog.value?.close();return}
   choose(v.chapterId!);remember('恢复前 · '+current.value.title);current.value.content=v.content
  }
  dialog.value?.close()
 }
-const stage=ref('卡片板'),thread=ref(''),scene=ref<Scene>()
-const item=(v:string)=>({label:v,value:v})
-function card(s?:Scene){
- scene.value=s?{...s}:{id:uid(),title:'',body:'',stage:'铺垫',chapterId:current.value.id}
- open('情节卡')
-}
-function commit(){
- if(!scene.value?.title.trim())return
- const j=studio.scenes.findIndex(s=>s.id===scene.value!.id)
- if(j<0)studio.scenes.push(scene.value)
- else studio.scenes[j]=scene.value
- dialog.value?.close()
-}
+const thread=ref('')
 const threads=computed(()=>(book.notes.伏笔||'').split('\n').filter(s=>s.trim()))
 function toggle(i:number){
  book.notes.伏笔=threads.value.map((s,j)=>i!==j?s:s.startsWith('[已回收] ')?s.slice(6):'[已回收] '+s).join('\n')
@@ -142,7 +169,6 @@ function select(){
  const e=edit.value!
  selection.value=e.selectionEnd>e.selectionStart?{start:e.selectionStart,end:e.selectionEnd}:undefined
 }
-watch(page,()=>selection.value=undefined)
 const input=ref(''),role=ref(studio.agents[0]!.id)
 const messages=computed(()=>studio.rooms[role.value]||[])
 const chats=computed(()=>models.value.filter(m=>m.kind==='chat').map(m=>({value:m.id,label:m.name,hint:m.channel})))
@@ -170,7 +196,7 @@ async function pipeline(){
    phase.value=label
    const text=await askAI([facts,notes,job].join('\n'))
    if(disposed)return
-   history.push({id:uid(),kind:'reply',speaker:chapter.title+' · '+label,content:text})
+   history.push({id:uid(),kind:'reply',chapterId:chapter.id,speaker:chapter.title+' · '+label,content:text})
    notes+='\n'+label+'：'+text
    if(label!=='审校')draft.value={at:chapter.id,source,text,start:source.length,end:source.length,target:''}
    await nextTick()
@@ -203,15 +229,15 @@ async function run(action:string,target='',range=false){
  const material=context(book,c,studio)
  const excerpt=sel?c.content.slice(sel.start,sel.end):''
  busy.value=true;showInspector('AI 助手');info.value='';input.value='';draft.value=undefined
- history.push({id:uid(),kind:'ask',speaker:'我',content:action})
+ history.push({id:uid(),kind:'ask',chapterId:c.id,speaker:'我',content:action})
  try{
   for(const agent of agents){
-   const prompt=[material,'近期讨论',...history.slice(-5).map(m=>m.speaker+'：'+m.content.slice(-1200)),
+   const prompt=[material,'近期讨论',...history.filter(m=>m.chapterId===c.id).slice(-5).map(m=>m.speaker+'：'+m.content.slice(-1200)),
     target?'写入目标：'+target+'。已有内容：'+source.slice(-1500):'',excerpt?'仅处理选段：'+excerpt:'',
     '本次要求：'+action+'。只返回可用内容，不加开场白。'].join('\n')
    const text=await askAI(prompt,agent.role)
    if(disposed)return
-   history.push({id:uid(),kind:'reply',speaker:agent.name,content:text})
+   history.push({id:uid(),kind:'reply',chapterId:c.id,speaker:agent.name,content:text})
    draft.value={at:c.id,source,text,start,end,target}
    await nextTick()
    if(log.value)log.value.scrollTop=log.value.scrollHeight
@@ -225,23 +251,30 @@ function apply(){
  if(current.value.id!==d.at||src!==d.source){info.value='原文已变动，请回到原章节核对后重新生成。';dialog.value?.close();return}
  const result=src.slice(0,d.start)+(d.start===d.end&&d.start?'\n':'')+d.text+src.slice(d.end)
  if(d.target)book.notes[d.target]=result
- else{remember('AI 写入前 · '+current.value.title);current.value.content=result;page.value='章节正文'}
+ else{remember('AI 写入前 · '+current.value.title);current.value.content=result}
  draft.value=undefined;selection.value=undefined;side.value='';dialog.value?.close()
 }
-async function draw(){
- busy.value=true
- try{const url=await generateImage('绘制小说世界地图，标注地点：'+book.notes.地图);if(!disposed)studio.mapUrl=url}
- catch(e){info.value=(e as Error).message}
- finally{busy.value=false}
+function locate(start:number,end:number){
+ side.value=''
+ const field=edit.value!
+ field.focus()
+ field.setSelectionRange(start,end)
+ const lines=field.value.slice(0,start).split('\n').length
+ const total=field.value.split('\n').length
+ field.scrollTop=Math.max(0,(lines-1)/total*field.scrollHeight-field.clientHeight/3)
+ select()
 }
-const locations=computed(()=>(book.notes.地图||'').split('\n').filter(Boolean).map((r,i)=>{
- const [name,,x,y]=r.split(/[|｜]/)
- return {name,x:Math.max(5,Math.min(95,parseFloat(x||'')||15+(i*37)%70)),y:Math.max(5,Math.min(95,parseFloat(y||'')||18+(i*29)%65))}
-}))
 const checks=computed(()=>{
- const blocks=current.value.content.split('\n').map(s=>s.trim()).filter(Boolean)
+ const issues:{start:number,end:number,text:string,reason:string}[]=[]
  const seen=new Set<string>()
- return blocks.filter(s=>{const issue=seen.has(s)||/([，。；])\1|TODO|待补/.test(s);seen.add(s);return issue})
+ for(const match of current.value.content.matchAll(/[^\n]+/g)){
+  const text=match[0].trim()
+  if(!text)continue
+  const reason=seen.has(text)?'重复段落':/([，。；])\1/.test(text)?'连续标点':/TODO|待补/.test(text)?'待补标记':''
+  if(reason)issues.push({text,reason,start:match.index!,end:match.index!+match[0].length})
+  seen.add(text)
+ }
+ return issues
 })
 </script>
 <template>
@@ -264,7 +297,7 @@ const checks=computed(()=>{
   <label class="finder"><Search/><input v-model.trim="query" placeholder="搜索章节与正文"></label>
   <div class="tree">
    <button v-for="c in chapters" :key="c.id" :class="{on:c===current}" @click="choose(c.id)">
-    <FileText/><span>{{c.title}}</span><small>{{length(c)}}</small>
+    <FileText :class="studio.status[c.id]" :aria-label="studio.status[c.id]||'草稿'"/><span>{{c.title}}</span><small>{{length(c)}}</small>
    </button>
    <p v-if="!chapters.length">没有匹配章节</p>
   </div>
@@ -274,10 +307,12 @@ const checks=computed(()=>{
  <main>
   <nav>
    <button class="compact" aria-label="显示目录" @click="quiet=false;side='left'"><PanelLeft/></button>
-   <button v-for="(tab,i) in ['章节正文','情节编排','设定库']" :key="tab" :class="{on:page===tab}" @click="page=tab"><component :is="[NotebookPen,Waypoints,Network][i]"/>{{tab}}</button>
+   <button class="on" @click="open('章节状态')"><FileText/>{{status}}</button>
+   <button @click="open('AI 上下文')"><Layers/>上下文</button>
+   <button aria-label="伏笔追踪" @click="open('伏笔追踪')"><Waypoints/>伏笔</button>
+   <button aria-label="查找替换" title="查找替换 Ctrl + F" @click="search"><Search/>查找</button>
    <button class="compact end" aria-label="打开助手" @click="showInspector('AI 助手')"><PanelRight/></button>
   </nav>
-  <template v-if="page==='章节正文'">
    <div class="titleline">
     <input v-model="current.title" aria-label="章节标题" placeholder="章节标题" maxlength="180">
     <button :disabled="size<=14" @click="size--">A−</button><button :disabled="size>=28" @click="size++">A+</button>
@@ -298,35 +333,6 @@ const checks=computed(()=>{
     <button class="chain" :disabled="busy" @click="open('自动推演')"><Waypoints/>自动推演</button>
     <button class="accent" :disabled="busy" @click="run('承接上文续写正文，不重复原文')"><Sparkles/>AI 续写</button>
    </footer>
-  </template>
-  <section class="planning" v-else-if="page==='情节编排'">
-   <div class="line"><h2>故事线</h2><button class="accent" @click="card()"><Plus/>新建情节卡</button></div>
-   <div class="tabs"><button v-for="s in ['卡片板','大纲','卷纲','伏笔追踪']" :class="{on:stage===s}" :key="s" @click="stage=s">{{s}}</button></div>
-   <div v-if="stage==='卡片板'" class="flow">
-    <article v-for="s in ['铺垫','发展','高潮','结局']" :key="s">
-     <b>{{s}}</b>
-     <button v-for="c in studio.scenes.filter(c=>c.stage===s)" :key="c.id" @click="card(c)"><small>{{book.chapters.find(v=>v.id===c.chapterId)?.title}}</small><strong>{{c.title}}</strong><p>{{c.body}}</p></button>
-     <button @click="card();scene!.stage=s"><Plus/>添加</button>
-    </article>
-   </div>
-   <template v-else-if="stage==='伏笔追踪'">
-    <form class="line" @submit.prevent="if(thread.trim()){book.notes.伏笔=[...threads,thread.trim()].join('\n');thread=''}">
-     <input v-model="thread" placeholder="写下线索、埋设章节和计划回收的时机"><button>添加伏笔</button>
-    </form>
-    <button v-for="(t,i) in threads" :key="i" class="thread" :class="{done:t.startsWith('[已回收]')}" @click="toggle(i)"><Check/>{{t}}</button>
-   </template>
-   <template v-else><textarea v-model="book.notes[stage]" :placeholder="'填写'+stage"></textarea><button @click="run('完善'+stage,stage)">AI 构思</button></template>
-  </section>
-  <section v-else class="planning">
-   <div class="line"><h2>设定库</h2><button class="accent" :disabled="busy" @click="run('补充'+note+'。'+(note==='人物关系网'?'每行写人物甲 | 关系 | 人物乙':note==='人物卡片'?'每行写姓名 | 身份 | 简介':''),note)"><Sparkles/>AI 补充</button></div>
-   <div class="tabs"><button v-for="k in keys" :key="k" :class="{on:k===note}" @click="note=k">{{k}}</button></div>
-   <textarea v-model="book.notes[note]" :aria-label="note" :placeholder="note==='人物卡片'?'姓名 | 身份 | 简介，每行一人':note==='人物关系网'?'人物甲 | 关系 | 人物乙，每行一条':note==='地图'?'地点 | 描述 | 横坐标百分比 | 纵坐标百分比':'记录'+note"></textarea>
-   <template v-if="note==='地图'">
-    <button :disabled="busy||!book.notes.地图" @click="draw">生成地图</button>
-    <div class="map" v-if="studio.mapUrl"><img :src="studio.mapUrl" alt="世界地图"><span v-for="(p,i) in locations" :key="i" :style="{left:p.x+'%',top:p.y+'%'}">{{p.name}}</span></div>
-   </template>
-   <Graph v-if="note.startsWith('人物')" :notes="book.notes"/>
-  </section>
  </main>
  <aside class="inspector">
   <nav><button v-for="s in ['AI 助手','章纲','审校','记忆']" :class="{on:inspector===s}" :key="s" @click="inspector=s">{{s}}</button><button class="compact" @click="side=''"><X/></button></nav>
@@ -336,7 +342,7 @@ const checks=computed(()=>{
     <button :disabled="busy" title="创建助手" @click="open('创建助手')"><Plus/></button>
    </div>
    <div ref="log" class="chatlog">
-    <div v-if="!messages.length" class="welcome"><Sparkles/><b>与作品一起推演</b><p>结合章纲、设定、前五章记忆和当前正文回答。</p></div>
+    <div v-if="!messages.length" class="welcome"><Sparkles/><b>与作品一起推演</b><p>参考最近 {{studio.depth}} 章、固定记忆和相关人物。</p></div>
     <article v-for="(m,i) in messages" :key="i"><b>{{m.speaker}}</b><p>{{m.content}}</p></article>
     <p v-if="busy">正在{{phase||'生成'}}…</p>
     <button v-if="phase" @click="stop=true" :disabled="stop">本步后停止</button>
@@ -355,26 +361,34 @@ const checks=computed(()=>{
    <template v-if="inspector==='审校'">
     <b>文本检查 · {{checks.length}} 处</b>
     <p v-if="!checks.length">未发现重复段落、连续标点或待补标记。</p>
-    <p v-for="(c,i) in checks" :key="i">{{c}}</p>
+    <button class="issue" v-for="c in checks" :key="c.start" @click="locate(c.start,c.end)"><b>{{c.reason}}</b>{{c.text.slice(0,80)}}</button>
+    <button @click="run('根据前文记忆，核对本章人物所知信息、地点、时间线与未回收的伏笔，逐项引用依据，不确定的地方标注待确认。','备忘录')">跨章一致性检查</button>
+    <details><summary>审稿备忘录</summary><textarea v-model="book.notes.备忘录" placeholder="保存审校意见…"></textarea></details>
     <button @click="run('审读当前章节，列出问题和修改建议','备忘录')">AI 审稿</button>
    </template>
    <template v-else-if="inspector==='章纲'">
     <b>{{current.title}}</b><textarea v-model="book.notes[outline]" placeholder="本章的冲突、选择与转折…"></textarea>
-    <button @click="run('结合本章的情节卡，构思章纲',outline)">生成章纲</button>
+    <button @click="run('结合已有前文，按目标、阻碍、转折、结尾悬念构思章纲',outline)">生成章纲</button>
    </template>
    <template v-else>
-    <p>本章记忆会参与后续五章的推演。</p>
+    <p>记录本章变化，供后续章节引用。</p>
     <textarea v-model="book.notes[summary]" placeholder="记录人物状态、事件、未解线索…"></textarea>
     <button @click="run('将当前章节总结成简短记忆，列出状态变化和线索',summary)">提炼记忆</button>
-    <article v-for="c in book.chapters.slice(0,index).slice(-5)" :key="c.id"><b>{{c.title}}</b><p>{{book.notes['逐章记录@'+c.id]||c.content.slice(-150)}}</p></article>
+    <label class="finder"><Search/><input v-model="keyword" placeholder="检索前文章名和记忆"></label>
+    <small>已固定 {{studio.pins.length}} / 5 · 仅引用前文</small>
+    <article class="past" v-for="c in previous" :key="c.id">
+     <div class="line"><button @click="choose(c.id)">{{c.title}}</button>
+      <button :disabled="studio.pins.length>=5&&!studio.pins.includes(c.id)" @click="pin(c.id)">{{studio.pins.includes(c.id)?'取消固定':'固定'}}</button></div>
+     <p>{{book.notes['逐章记录@'+c.id]||c.content.slice(-150)}}</p>
+    </article>
    </template>
   </section>
   <div class="mind">
-   <button @click="page='设定库';note='人物关系网';side=''"><Network/>人物图谱 <ChevronRight/></button>
+   <button @click="open('人物图谱')"><Network/>人物图谱 <ChevronRight/></button>
    <Graph :notes="book.notes"/>
   </div>
  </aside>
- <dialog ref="dialog">
+ <dialog ref="dialog" @close="popup=''">
   <div class="line"><strong>{{popup}}</strong><button aria-label="关闭" @click="dialog?.close()"><X/></button></div>
   <template v-if="popup==='章节管理'">
    <h3>{{current.title}}</h3>
@@ -384,13 +398,40 @@ const checks=computed(()=>{
   <form v-if="popup==='创建助手'" @submit.prevent="addAgent">
    <input v-model="roleName" required placeholder="助手名称"><textarea v-model="instruction" required placeholder="职责与写作要求"></textarea><button class="accent">创建</button>
   </form>
-  <form v-if="popup==='情节卡'&&scene" @submit.prevent="commit">
-   <input v-model="scene.title" required placeholder="这场戏发生了什么？">
-   <OrbitSelect v-model="scene.stage" label="情节阶段" :items="['铺垫','发展','高潮','结局'].map(item)"/>
-   <OrbitSelect v-model="scene.chapterId" label="关联章节" :items="book.chapters.map(c=>({value:c.id,label:c.title}))"/>
-   <textarea v-model="scene.body" placeholder="人物动机、冲突和结果…"></textarea>
-   <button class="accent">保存卡片</button>
-  </form>
+  <template v-if="popup==='章节状态'">
+   <p>{{current.title}} · 状态仅作标记，仍可编辑</p>
+   <div class="tabs"><button v-for="s in ['草稿','待审','定稿']" :key="s" :class="{on:s===status}" @click="studio.status[current.id]=s;dialog?.close()">{{s}}</button></div>
+  </template>
+  <template v-if="popup==='AI 上下文'">
+   <div class="tabs">回看前文<button v-for="n in [1,3,5,10]" :class="{on:n===studio.depth}" :key="n" @click="studio.depth=n">{{n}} 章</button></div>
+   <p>作品材料共 {{context(book,current,studio).length}} 字符。自动补充固定章节和最多 3 条同人物记忆。可勾选全书资料，选择对整本书生效。本章近期对话、选段和写入目标会另行发送。</p>
+   <div class="source" v-for="(row,i) in material" :key="i">
+    <input v-if="row.optional" type="checkbox" :aria-label="row.label" :checked="!studio.omitted.includes(row.label)" @change="toggleSource(row.label)">
+    <details><summary>{{row.label}}　<small>{{row.text.length}} 字符</small></summary><p>{{row.text}}</p></details>
+   </div>
+  </template>
+  <template v-if="popup==='查找替换'">
+   <form @submit.prevent="cursor=matches.length?(cursor+1)%matches.length:0">
+    <input v-model="find" placeholder="查找本章文字">
+    <input v-model="replacement" placeholder="替换为（留空即删除）">
+    <div class="line"><small>{{matches.length?cursor+1:0}} / {{matches.length}}</small><button type="button" :disabled="!matches.length" @click="cursor=(cursor+matches.length-1)%matches.length">上一处</button><button :disabled="!matches.length">下一处</button></div>
+   </form>
+   <p v-if="matches.length">…{{current.content.slice(Math.max(0,matches[cursor]-55),matches[cursor])}}<mark>{{find}}</mark>{{current.content.slice(matches[cursor]+find.length,matches[cursor]+find.length+55)}}…</p>
+   <div class="tabs"><button class="accent" :disabled="!matches.length||find===replacement" @click="replaceText(false)">替换此处</button><button :disabled="!matches.length||find===replacement" @click="replaceText(true)">全部替换</button><small>替换前自动保存版本</small></div>
+  </template>
+  <template v-if="popup==='人物图谱'">
+   <Graph :notes="book.notes"/>
+   <label>人物卡片<textarea class="cast" v-model="book.notes.人物卡片" placeholder="姓名 | 身份 | 简介，每行一人"></textarea></label>
+   <label>人物关系网<textarea class="cast" v-model="book.notes.人物关系网" placeholder="人物甲 | 关系 | 人物乙，每行一条"></textarea></label>
+   <button :disabled="busy" class="accent" @click="dialog?.close();run('从正文提取尚未登记的人物，每行仅写姓名 | 身份 | 简介','人物卡片')">提取新人物</button>
+  </template>
+  <template v-if="popup==='伏笔追踪'">
+   <form @submit.prevent="if(thread.trim()){book.notes.伏笔=[...threads,thread.trim()].join('\n');thread=''}">
+    <input v-model="thread" placeholder="写下线索、埋设章节和计划回收的时机"><button class="accent">添加伏笔</button>
+   </form>
+   <p>点击线索可标记回收或重新打开。</p>
+   <button v-for="(t,i) in threads" :key="i" class="thread" :class="{done:t.startsWith('[已回收]')}" @click="toggle(i)"><Check/>{{t}}</button>
+  </template>
   <template v-if="popup==='自动推演'">
    <p>围绕《{{current.title}}》依次草拟、审校、修订。共调用当前模型 3 次，每次按用量计费。结果保留在对话里，确认后才插入正文。</p>
    <button class="accent" @click="pipeline">开始推演</button>

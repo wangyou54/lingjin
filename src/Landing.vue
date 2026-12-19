@@ -10,7 +10,7 @@ const scenes=[
 ]
 const tools=[
  {name:'AI 创作台',desc:'构思、续写与润色',to:'atelier'},
- {name:'世界构建',desc:'梳理人物、地点与势力',to:'codex'},
+ {name:'人物图谱',desc:'梳理人物身份与关系',to:'codex'},
  {name:'文风广场',desc:'提炼专属写作风格',to:'styles'},
  {name:'AI 扫榜',desc:'从热门题材寻找灵感',to:'rank'}
 ]
@@ -91,7 +91,7 @@ onMounted(()=>window.scrollTo(0,0))
    <button class="sky-close" aria-label="关闭导览" @click="dialog?.close()"><X :size="20"/></button>
    <h2>创作导览</h2>
    <article><PenLine/><div><strong>从一句话开始</strong><p>新建作品，写下故事的起点。也可以导入已有文稿，或让 AI 帮你规划章节。</p></div></article>
-   <article><Route/><div><strong>把故事串起来</strong><p>在情节编排里拖动场景卡片，在设定集里梳理人物关系、地点和势力。</p></div></article>
+   <article><Route/><div><strong>把故事串起来</strong><p>固定关键章节，追踪未回收的伏笔，查看 AI 续写时参考的前文。</p></div></article>
    <article><CloudCheck/><div><strong>逐章打磨，保存旧稿</strong><p>选中正文即可续写或润色，预览后再决定是否采用。版本记录里可以找回修改前的正文。</p></div></article>
    <button class="sky-primary" @click="dialog?.close();emit('enter','manual')">开始创作<ArrowRight :size="17"/></button>
   </div>
