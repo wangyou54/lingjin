@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import {ref,computed,onMounted} from 'vue'
-import {ArrowUpRight,ArrowRight,ChevronDown,ChevronLeft,ChevronRight,Feather,BookOpen,BookOpenText,BookPlus,Upload,Menu,MonitorDown,Palette,ChartNoAxesCombined,Crown,X,Plus,Minus,LibraryBig,PenLine,Route,CloudCheck} from 'lucide-vue-next'
-import {showDownloads} from './desktop'
+import {Play,ArrowUpRight,ArrowRight,ChevronDown,ChevronLeft,ChevronRight,Feather,BookOpen,BookOpenText,BookPlus,Upload,Menu,MonitorDown,Palette,ChartNoAxesCombined,Crown,X,Plus,Minus,LibraryBig,PenLine,Route,CloudCheck} from 'lucide-vue-next'
+import Prologue from './Prologue.vue'
+import {desktop,showDownloads} from './desktop'
 import MenuButton from './MenuButton.vue'
 import './landing.css'
 const props=defineProps<{signed?:boolean}>()
@@ -33,9 +34,11 @@ const help=[
  ['AI 共创如何消耗积分？','对话按所选模型的输入和输出用量计费，生图按张计费。多位助手参与时分别调用和计费。写作模型的费率可在偏好设置中查看，手动编辑正文不消耗积分。'],
  ['我的作品如何保存和导出？','更改会自动保存到账号下。离开创作台前请确认顶部显示「已保存」。从「导出」可以下载当前章节、全书正文或包含设定和对话的完整备份。']
 ]
+const film=ref(!desktop && ['','#/','#/welcome'].includes(location.hash) && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+const filmError=ref(false)
 const current=ref(0),expanded=ref(-1)
 const scene=computed(()=>scenes[current.value]!)
-function step(n:number){current.value=(current.value+n+scenes.length)%scenes.length}
+function step(n:number){film.value=false;current.value=(current.value+n+scenes.length)%scenes.length}
 function jump(id:string){document.getElementById(id)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
 const all=computed(()=>[...creation,...discovery])
 const dialog=ref<HTMLDialogElement>()
@@ -70,7 +73,7 @@ onMounted(()=>window.scrollTo(0,0))
   </div>
  </header>
  <main>
-  <section class="sky-hero" aria-roledescription="轮播图" aria-label="创作主题">
+  <section class="sky-hero" :class="{showing:film}" aria-roledescription="轮播图" aria-label="创作主题">
    <div class="sky-paint"><img :key="scene.art" :src="'/'+scene.art+'.png'" :alt="scene.alt" :class="scene.art" fetchpriority="high"></div>
    <div class="sky-dust" aria-hidden="true"><i v-for="n in 38" :key="n" :style="{left:(n*73%100)+'%',top:(n*53%89+6)+'%',animationDelay:-n*.68+'s',animationDuration:4+n%5+'s'}"></i></div>
    <div class="sky-width sky-main">
@@ -83,9 +86,11 @@ onMounted(()=>window.scrollTo(0,0))
       <button class="sky-alt" @click="dialog?.showModal()"><BookOpenText :size="19"/>创作导览</button>
      </div>
     </div>
+    <Prologue v-if="film" class="sky-film" @close="film=false" @failed="film=false;filmError=true"/>
     <div class="sky-scenes">
+     <button v-if="!film && !desktop" class="sky-watch" @click="film=true;filmError=false"><Play :size="15"/>{{filmError?'重试播放':'播放短片'}}</button>
      <span aria-live="polite">{{scene.name}}</span>
-     <div class="sky-pips"><button v-for="(s,i) of scenes" :key="s.art" :aria-label="s.name" :aria-pressed="current===i" @click="current=i"></button></div>
+     <div class="sky-pips"><button v-for="(s,i) of scenes" :key="s.art" :aria-label="s.name" :aria-pressed="current===i" @click="film=false;current=i"></button></div>
      <button aria-label="上一幅" @click="step(-1)"><ChevronLeft/></button>
      <button aria-label="下一幅" @click="step(1)"><ChevronRight/></button>
     </div>

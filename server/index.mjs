@@ -1,8 +1,9 @@
 import { smtp, RegistrationMail } from './mail.mjs'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { open, readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { pipeline } from 'node:stream/promises'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ApiError, ensure, integer, localSecret } from './core.mjs'
@@ -191,16 +192,61 @@ function sendJson(res, status, data) {
   res.end(body)
 }
 
+async function serveVideo(req, res, target) {
+  const file = await open(target, 'r').catch(() => { throw new ApiError(404, '资源不存在') })
+  try {
+    const stat = await file.stat()
+    ensure(stat.isFile(), '资源不存在', 404)
+    const last = stat.size - 1
+    const modified = stat.mtime.toUTCString()
+    res.setHeader('Last-Modified', modified)
+    res.setHeader('Cache-Control', 'public, max-age=3600')
+    res.setHeader('Accept-Ranges', 'bytes')
+    const headers = req.headers
+    if (headers['if-none-match'] === '*' ||
+      (!headers['if-none-match'] && Date.parse(headers['if-modified-since']) >= Date.parse(modified))) {
+      res.writeHead(304)
+      return res.end()
+    }
+
+    // Browsers request a single byte range when seeking. Ignore multi-range and stale If-Range requests.
+    let start = 0, end = last
+    const range = req.method === 'GET' && (!headers['if-range'] || headers['if-range'] === modified)
+      && /^bytes=(\d*)-(\d*)$/i.exec(headers.range)
+    if (range) {
+      if (!range[1]) start = Math.max(0, stat.size - Number(range[2]))
+      else {
+        start = Number(range[1])
+        if (range[2]) end = Math.min(last, Number(range[2]))
+      }
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + stat.size, 'Content-Length': 0, 'Cache-Control': 'no-store' })
+        return res.end()
+      }
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`)
+    }
+    res.writeHead(range ? 206 : 200, {
+      'Content-Type': 'video/mp4',
+      'Content-Length': end - start + 1
+    })
+    if (req.method === 'HEAD' || !stat.size) return res.end()
+    await pipeline(file.createReadStream({ start, end, autoClose: false }), res)
+  } finally {
+    await file.close()
+  }
+}
+
 async function serveStatic(req, res, url, staticDir) {
   ensure(['GET', 'HEAD'].includes(req.method), '不支持该请求方法', 405)
   const path = decode(url.pathname)
   ensure(!/[\\:\0]/.test(path) && path.split('/').every(segment => !segment.startsWith('.')), '无效地址', 400)
   const target = extname(path) ? join(staticDir, path) : join(staticDir, 'index.html')
   const extension = extname(target).toLowerCase()
+  res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; img-src 'self' https: http: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:")
+  if (extension === '.mp4') return serveVideo(req, res, target)
   const body = await readFile(target).catch(() => {
     throw new ApiError(404, extension === '.html' ? '前端尚未构建，请先执行 npm run build' : '资源不存在')
   })
-  res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; img-src 'self' https: http: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:")
   res.writeHead(200, {
     'Content-Type': mime[extension] ?? 'application/octet-stream',
     'Content-Length': body.length,

@@ -232,9 +232,9 @@ function choose(kind: Model['kind'], value: string|number) {
             <button class="switch" role="switch" aria-label="首页星系动画" :aria-checked="!!prefs.motion" @click="prefs.motion = !prefs.motion"></button>
           </div>
           <div class="row motion">
-            <div><b>桌面端启动动画</b><p class="hint">启动时展示小说语录。</p></div>
+            <div><b>桌面端启动视频</b><p class="hint">登录后播放《落笔成星河》 · 24 秒。开启系统减少动态效果时仅手动播放。</p></div>
             <button class="link preview" @click="emit('splash')"><Play :size="15" />预览</button>
-            <button class="switch" role="switch" aria-label="桌面端启动动画" :aria-checked="!!prefs.splash" @click="prefs.splash = !prefs.splash"></button>
+            <button class="switch" role="switch" aria-label="桌面端启动视频" :aria-checked="!!prefs.splash" @click="prefs.splash = !prefs.splash"></button>
           </div>
         </section>
       </template>

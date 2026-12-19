@@ -115,3 +115,24 @@ body:has(.sky-tour[open],.sky-auth[open]){overflow:hidden}
  .sky-cards small{font-size:11px}.sky-questions button{font-size:15px;gap:14px}.sky-questions p{padding-left:37px}
 }
 @media(prefers-reduced-motion:reduce){.landing *{animation:none!important;transition:none!important}}
+
+/* The film shares the first fold with the creation shortcuts. */
+.sky-film{position:absolute;right:0;width:54%;aspect-ratio:16/9;top:51%;transform:translateY(-50%)}
+.sky-hero.showing .sky-paint img{filter:brightness(.52) saturate(.86) blur(4px)}
+.sky-hero.showing .sky-paint:after{background:linear-gradient(0deg,var(--ink),transparent 48%)}
+.sky-scenes>button.sky-watch{display:flex;width:auto;gap:6px;border-radius:20px;padding:0 14px;font-size:13px;color:var(--gold)}
+.sky-scenes>button.sky-watch svg{width:14px}
+@media(max-width:1150px) and (min-width:681px){
+ .sky-film{width:51%;top:54%}
+ .showing .sky-copy h1{font-size:7.2vw}
+}
+@media(max-width:800px) and (min-width:681px){
+ .showing .sky-copy p{font-size:13px}
+ .showing .sky-cta button{padding:0 12px;font-size:14px}
+}
+@media(max-width:680px){
+ .sky-film{left:50%;top:74px;width:min(100%,440px);transform:translateX(-50%)}
+ .sky-hero.showing{height:calc(min(50.625vw,247.5px) + 377px)}
+ .showing .sky-scenes{top:calc(min(50.625vw,247.5px) + 82px)}
+ .sky-scenes>button.sky-watch{height:30px;font-size:12px;padding:0 10px}
+}

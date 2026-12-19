@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {showDownloads} from './desktop'
+import Prologue from './Prologue.vue'
+import {desktop,showDownloads} from './desktop'
 import MenuButton from './MenuButton.vue'
 import {computed,defineAsyncComponent,onMounted,ref,watch} from 'vue'
 import {House,LibraryBig,Feather,ChartNoAxesCombined,Settings,ChevronDown,Crown,ChevronRight,Plus,Upload,BookOpen,Clock3,Ellipsis,PenLine,Sparkles,Orbit,Trash2,Search,UserRound,ShieldCheck,ArrowRight,MonitorDown,X,RefreshCw,NotebookPen,FilePenLine,Rotate3D} from 'lucide-vue-next'
@@ -28,9 +29,7 @@ const inStudio=computed(()=>['atelier','write','create'].includes(current.value)
 const previous=ref('shelf')
 const ready=ref(false),query=ref(''),modal=ref(''),remove=ref<Book>(),edit=ref<Book>(),idea=ref(''),style=ref(''),error=ref(''),toast=ref(''),serverDown=ref(false)
 const solar=ref<InstanceType<typeof Solar>>()
-const splash=ref(!!(new URLSearchParams(location.search).has('desktop')&&prefs.splash))
-const phrases=['灯火落入纸上，便有了万家人间。','山河只隔一页，故人重逢在下一行。','每一颗沉默的星，都藏着未写完的故事。']
-const phrase=phrases[Math.floor(Math.random()*phrases.length)]
+const splash=ref(desktop && prefs.splash && current.value!=='admin' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
 const shown=computed(()=>isHome.value?books.value.slice(0,3):books.value.filter(b=>(b.title+b.genre+b.author).includes(query.value.trim())))
 function go(page:string){
  if(page==='auto'){openNew('auto');return}
@@ -70,12 +69,7 @@ async function confirmDelete(){
 }
 function chapter(b:Book){return b.chapters.find(c=>c.id===localStorage.getItem(storageKey('ws-chapter-'+b.id)))||b.chapters.at(-1)}
 let timer=0
-let introTimer=0
-function playIntro(){
- clearTimeout(introTimer)
- splash.value=true
- introTimer=window.setTimeout(()=>splash.value=false,3200)
-}
+function disableIntro(){prefs.splash=false;splash.value=false}
 function notify(text:string){toast.value=text;clearTimeout(timer);timer=window.setTimeout(()=>toast.value='',3000)}
 watch(prefs,()=>localStorage.setItem(storageKey('xinggui-prefs'),JSON.stringify(prefs)))
 async function logout(){
@@ -88,6 +82,7 @@ async function logout(){
 }
 watch(current,(v,old)=>{
  query.value='';if(!(v==='shelf'&&old==='welcome')&&!(v==='shelf'&&old==='home'))modal.value='';window.scrollTo(0,0)
+ if(v==='admin')splash.value=false
  if(old==='admin')refresh()
  else if(!inStudio.value&&v!=='admin')syncAccount().catch(fail)
 })
@@ -106,7 +101,6 @@ onMounted(async()=>{
  })
  window.addEventListener('hashchange',()=>route.value=location.hash)
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){remove.value=undefined;splash.value=false}})
- if(splash.value)playIntro()
  if(current.value!=='admin')await refresh()
  if(props.start)enter(props.start)
 })
@@ -186,7 +180,7 @@ onMounted(async()=>{
   <div v-else class="page">
    <Styles v-if="current==='styles'" @apply="s=>openNew('manual','',s)"/>
    <Ranking v-else-if="current==='rank'" @idea="s=>openNew('auto',s)"/>
-   <SettingsPage v-else-if="['settings','profile','member'].includes(current)" :key="current" :page="current" @go="go" @toast="notify" @splash="playIntro"/>
+   <SettingsPage v-else-if="['settings','profile','member'].includes(current)" :key="current" :page="current" @go="go" @toast="notify" @splash="splash=true"/>
    <div class="empty" v-else-if="ready"><button class="btn" @click="go('shelf')">返回书架</button></div>
   </div>
   <NewBook v-if="modal" :initial="modal" :idea="idea" :voice="style" :edit="edit" @close="modal=''" @open="openBook"/>
@@ -195,8 +189,5 @@ onMounted(async()=>{
   </div>
  </div>
  <div v-if="error||toast" class="toast" :class="{danger:error}">{{error||toast}}<button v-if="error" @click="async()=>{try{await retryWrites();if(serverDown)await refresh();else error=''}catch(e){fail(e as Error)}}"><RefreshCw :size="17"/>重试</button><button @click="error=toast=''"><X :size="16"/></button></div>
- <Transition name="fade"><div v-if="splash" class="splash" @click="splash=false">
-  <img src="/logo.svg" alt=""><h2>星轨写作</h2><p>{{phrase}}</p>
-  <button>跳过动画 <ChevronRight :size="15"/></button>
- </div></Transition>
+ <Prologue v-if="splash" modal :can-disable="desktop && prefs.splash" @disable="disableIntro" @close="splash=false" @failed="splash=false;notify('片头未能播放，可在偏好设置中重试')"/>
 </template>
