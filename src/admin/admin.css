@@ -1,0 +1,221 @@
+.xa-shell {
+  --xa-bg: #0a0e18;
+  --xa-panel: #111725;
+  --xa-line: #273046;
+  --xa-quiet: #96a4bf;
+  --xa-text: #edf2fc;
+  --xa-blue: #89c7ff;
+  --xa-teal: #6edbc7;
+  --xa-red: #ff99a9;
+  color-scheme: dark;
+  height: 100dvh;
+  overflow: auto;
+  background: radial-gradient(ellipse at 75% 0, #2331573b, transparent 48%), var(--xa-bg);
+  color: var(--xa-text);
+  font: 14px/1.6 Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  position: relative;
+  isolation: isolate;
+}
+.xa-shell *, .xa-shell *::after, .xa-shell *::before { box-sizing: border-box }
+.xa-shell :is(h1,h2,h3,p,fieldset,button) { margin: 0 }
+.xa-shell h1 { font-size: 26px; font-weight: 600; letter-spacing: .02em }
+.xa-shell h2 { font-size: 18px; font-weight: 600 }
+.xa-shell h3 { font-size: 15px; font-weight: 600 }
+.xa-shell strong { font-weight: 600; color: var(--xa-text); overflow-wrap: anywhere }
+.xa-shell code { font: 13px/1.6 Consolas, monospace; color: #bdccef; user-select: text }
+.xa-shell a { color: inherit; text-decoration: none }
+.xa-shell svg { width: 17px; height: 17px; flex-shrink: 0; stroke-width: 1.8 }
+.xa-shell :is(button,input,textarea,select) { font: inherit; color: inherit; min-width: 0 }
+.xa-shell fieldset { border: 0; padding: 0; min-width: 0 }
+.xa-shell button { cursor: pointer; background: transparent; border: 0; padding: 0; white-space: nowrap }
+.xa-shell button, .xa-shell a, .xa-shell input, .xa-shell select { transition: color .16s, background-color .16s, border-color .16s, box-shadow .16s }
+.xa-shell :disabled:not(fieldset) { cursor: not-allowed; opacity: .5 }
+.xa-shell :is(button,a):focus-visible { outline: 2px solid var(--xa-blue); outline-offset: 3px }
+.xa-shell label { display: grid; gap: 7px; color: #d5dff2; font-size: 13px; min-width: 0 }
+.xa-shell :is(input:not([type=checkbox]),select,textarea,.xa-input) {
+  width: 100%; background: #0b101c; border: 1px solid var(--xa-line);
+  border-radius: 8px; padding: 9px 12px; outline: none; color: var(--xa-text);
+}
+.xa-shell :is(input:not([type=checkbox]),select,.xa-input) { height: 39px; padding-block: 0 }
+.xa-shell :is(input:not([type=checkbox]),textarea,select):focus, .xa-shell .xa-input:focus-within { border-color: #70a8f3; box-shadow: 0 0 0 3px #79a7ff18 }
+.xa-shell input::placeholder { color: #74839f }
+.xa-shell input[type=checkbox] { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #92b8ff; flex: none; justify-self: center }
+.xa-shell textarea { resize: vertical; font-family: Consolas, monospace }
+.xa-shell .xa-input { display: flex; align-items: center; gap: 8px; color: var(--xa-quiet); min-width: 0 }
+.xa-shell .xa-input input:not([type=checkbox]) { border: 0; background: transparent; padding: 0; box-shadow: none; height: 100% }
+.xa-input .xa-icon { margin-right: -6px }
+.xa-shell select { cursor: pointer }
+.xa-shell small, .xa-muted { color: var(--xa-quiet); font-size: 13px; font-weight: 400 }
+.xa-shell .xa-good { color: var(--xa-teal); font-size: 13px }
+.xa-shell .xa-check { display: flex; align-items: center; cursor: pointer; gap: 8px; overflow-wrap: anywhere }
+.xa-row, .xa-between, .xa-actions, .xa-pages, .xa-brand, .xa-back, .xa-logout { display: flex; align-items: center; gap: 10px }
+.xa-row, .xa-actions, .xa-between { flex-wrap: wrap }
+.xa-between { justify-content: space-between }
+.xa-stack, .xa-stack-tight { display: flex; flex-direction: column; gap: 18px }
+.xa-stack-tight { gap: 8px }
+.xa-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px }
+.xa-full { grid-column: 1 / -1 }
+.xa-shell :is(.xa-btn,.xa-link,.xa-icon) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; line-height: 1.3; white-space: nowrap }
+.xa-shell .xa-icon { padding: 7px; border-radius: 7px; color: var(--xa-quiet); flex: none }
+.xa-shell .xa-btn { border-radius: 8px; color: #dfe7fa; border: 1px solid #303a53; background: #182034; padding: 0 15px; min-height: 37px }
+.xa-shell :is(.xa-btn,.xa-icon):not(:disabled):hover { color: #fff; background-color: #26334d; border-color: #475779 }
+.xa-shell .xa-btn.xa-primary { background: linear-gradient(112deg,#9dd8ff,#a9b4ff); color: #101d34; border: 0; font-weight: 600; box-shadow: 0 2px 18px #86adff14 }
+.xa-shell .xa-btn.xa-primary:not(:disabled):hover { background: linear-gradient(112deg,#bfebff,#c5ceff); box-shadow: 0 2px 20px #8dafff30; color: #121c2d }
+.xa-shell .xa-link, .xa-shell .xa-accent { color: var(--xa-blue) }
+.xa-shell .xa-link:hover { color: #c2e6ff }
+.xa-shell .xa-icon.xa-danger:hover, .xa-shell .xa-link.xa-danger:hover { color: var(--xa-red) }
+.xa-shell .xa-link.xa-danger { color: #e79ead }
+.xa-shell .xa-btn.xa-destructive { background: #ab3c54; border-color: #ce506a; color: #fff }
+.xa-shell .xa-btn.xa-destructive:hover { background: #be405b }
+.xa-shell .xa-error, .xa-failed { color: var(--xa-red); font-size: 13px; overflow-wrap: anywhere }
+.xa-shell .xa-error { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #fa627613; border: 1px solid #fb829532; border-radius: 8px }
+.xa-failed { max-width: 210px; margin-top: 3px }
+.xa-shell .xa-switch { position: relative; display: block; width: 34px; height: 20px; border-radius: 12px; background: #384560 }
+.xa-switch::before { content: ''; position: absolute; width: 14px; height: 14px; top: 3px; left: 3px; border-radius: 50%; background: #e2ebff; transition: transform .2s }
+.xa-shell .xa-switch[aria-checked=true] { background: #78c2fa }
+.xa-switch[aria-checked=true]::before { transform: translateX(14px); background: #132640 }
+.xa-brand { font-size: 18px; font-weight: 600; color: var(--xa-text); letter-spacing: .04em }
+.xa-brand img { width: 34px; height: 34px }
+.xa-login { min-height: 100%; display: grid; place-items: center; padding: 72px 24px; background: radial-gradient(circle at 25% 50%,#1b2e5760,transparent 50%) }
+.xa-shell .xa-back { position: absolute; top: 25px; left: 32px; color: var(--xa-quiet) }
+.xa-back:hover { color: var(--xa-blue) }
+.xa-auth { display: grid; grid-template-columns: .94fr 1.06fr; width: min(100%,820px); border-radius: 22px; border: 1px solid #2d3953; background: #101624; overflow: hidden; box-shadow: 0 36px 90px #02040b70 }
+.xa-auth form { justify-content: center; padding: 50px 46px; min-width: 0 }
+.xa-auth h1 { margin: 12px 0 8px }
+.xa-auth label { margin-bottom: -10px }
+.xa-shell .xa-auth .xa-input, .xa-auth .xa-btn { height: 44px }
+.xa-auth .xa-muted { line-height: 1.8; font-size: 12px }
+.xa-sky { position: relative; overflow: hidden; display: grid; place-items: center; background: radial-gradient(ellipse at 10% 10%,#355694,transparent 57%),linear-gradient(140deg,#1e2d58,#10183b 65%,#382d59) }
+.xa-sky::before { content: ''; position: absolute; inset: 0; background: radial-gradient(1px 1px at 53px 32px,#f7fbff,transparent),radial-gradient(1.5px 1.5px at 69px 68px,#d6eaff,transparent),radial-gradient(1px 1px at 15px 42px,#a4cbff,transparent); background-size: 151px 113px,193px 151px,107px 79px }
+.xa-sky i { position: absolute; width: 110%; aspect-ratio: 1; border-radius: 50%; border: 1px solid #8dbcff47; transform: rotate(-34deg) scaleY(.44) }
+.xa-sky i:nth-child(2) { width: 160% }
+.xa-sky i:nth-child(3) { width: 220% }
+.xa-sky i::after { content: ''; position: absolute; left: 8.7%; top: 20.2%; width: 10px; aspect-ratio: 1; transform: scaleY(2.27); background: #c9edff; border-radius: 50%; box-shadow: 0 0 12px #8fddff }
+.xa-sky i:nth-child(2)::after { left: 65%; top: 96.5%; width: 7px }
+.xa-sky div { position: relative; width: 58%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 68% 72%,#0d1229 10%,#172554 43%,#3860b6 62%,#86c6fa 71%,#edfcff 77%); box-shadow: -13px -12px 60px #579dff6e,inset 1px 2px 4px #9fdcff,inset -3px -1px 5px #917ad477 }
+.xa-sky div::after { content: ''; position: absolute; width: 190%; left: -45%; top: 0; height: 100%; border-radius: 50%; border-bottom: 1px solid #aad8ffb3; transform: rotate(-34deg) scaleY(.835) }
+.xa-layout { min-height: 100%; display: grid; grid-template-columns: 218px minmax(0,1fr) }
+.xa-side { height: 100dvh; position: sticky; top: 0; display: flex; flex-direction: column; padding: 0 15px 16px; border-right: 1px solid #20293d; background: #0f1421; overflow: auto }
+.xa-side .xa-brand { height: 74px; flex: none; padding: 0 13px }
+.xa-side nav { display: grid; gap: 30px; margin: 32px 0 }
+.xa-side nav div { display: grid; gap: 5px }
+.xa-side nav small { display: block; padding: 0 15px 7px; color: #72809b; letter-spacing: .06em; font-size: 12px }
+.xa-side nav button, .xa-side .xa-logout { color: #a9b6cc; display: flex; align-items: center; gap: 13px; border-radius: 9px; padding: 11px 15px; width: 100% }
+.xa-side nav button:hover, .xa-side .xa-logout:hover { background: #182135; color: #f3f7ff }
+.xa-side nav button.xa-active { background: linear-gradient(105deg,#203657,#1b2744); color: #b3dcff; box-shadow: inset 0 0 0 1px #77b8ff1c }
+.xa-side nav button.xa-active svg { color: #88ceff }
+.xa-side-bottom { margin-top: auto }
+.xa-account { padding: 15px 16px; border-radius: 12px; border: 1px solid #2b3855; margin-bottom: 14px; background: radial-gradient(ellipse at right top,#2c3c5d,#151d30 70%) }
+.xa-account .xa-row { color: #abbeff; gap: 8px; flex-wrap: nowrap }
+.xa-account strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+.xa-account span { color: var(--xa-quiet); font-size: 12px; display: block; margin: 3px 0 10px }
+.xa-account button { color: #95d4ff; font-size: 13px; display: flex; align-items: center; justify-content: space-between; width: 100% }
+.xa-shell .xa-username { white-space: normal; overflow-wrap: anywhere }
+.xa-user-picker { padding: 18px 22px; gap: 16px }
+.xa-shell .xa-user-picker select { flex: 1 1 260px; min-width: 0; max-width: 100%; font-size: 13px; text-overflow: ellipsis }
+.xa-shell .xa-user-picker label { display: flex; align-items: center; gap: 8px }
+.xa-user-picker label svg { color: var(--xa-blue) }
+.xa-main { min-width: 0 }
+.xa-top { border-bottom: 1px solid #20293d; min-height: 68px; padding: 10px clamp(20px,4vw,60px); font-size: 13px; color: var(--xa-quiet) }
+.xa-top span { color: #dfe6fa }
+.xa-top .xa-btn { background: transparent; min-height: 33px; padding: 0 12px }
+.xa-shell .xa-mobile-logout { display: none }
+.xa-content { max-width: 1420px; margin: 0 auto; padding: 38px clamp(20px,4vw,60px) 54px; display: grid; gap: 24px; grid-template-columns: minmax(0,1fr) }
+.xa-heading p { color: var(--xa-quiet); font-size: 13px; margin-top: 4px }
+.xa-panel { background: var(--xa-panel); border: 1px solid #242d42; border-radius: 14px; min-width: 0 }
+.xa-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px }
+.xa-stats article { padding: 18px 23px; background: linear-gradient(115deg,#151e31,#111725) }
+.xa-stats span { color: #a6b3cb; font-size: 13px }
+.xa-stats strong { display: block; font-size: 27px; margin-top: 6px; font-weight: 500; line-height: 1.3 }
+.xa-stats article:nth-child(2) strong { color: #9adbff }
+.xa-stats article:nth-child(3) strong { color: #b8afff }
+.xa-list { overflow: hidden }
+.xa-tools { padding: 18px 22px; border-bottom: 1px solid var(--xa-line); flex-wrap: nowrap; font-size: 13px }
+.xa-tools .xa-input { max-width: 320px }
+.xa-shell .xa-tools select { width: auto; min-width: 106px; background: #141c2e }
+.xa-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 68px 20px; text-align: center }
+.xa-empty > svg { color: #99b4ef; padding: 14px; width: 58px; height: 58px; border-radius: 18px; background: linear-gradient(125deg,#203350,#202342); margin-bottom: 6px }
+.xa-empty p { color: var(--xa-quiet); font-size: 13px }
+.xa-empty .xa-btn { margin-top: 8px }
+.xa-scroll { overflow-x: auto }
+.xa-shell table { width: 100%; min-width: 716px; border-collapse: collapse; text-align: left; font-size: 13px; color: #c1cbe1 }
+.xa-shell th, .xa-shell td { padding: 15px 16px; vertical-align: middle; text-align: left }
+.xa-shell th:first-child, .xa-shell td:first-child { padding-left: 22px }
+.xa-shell th:last-child, .xa-shell td:last-child { padding-right: 22px }
+.xa-shell th { color: var(--xa-quiet); font-size: 12px; font-weight: 500; background: #131b2a; padding-block: 12px; white-space: nowrap }
+.xa-shell td { border-top: 1px solid #232c3f; overflow-wrap: anywhere; max-width: 300px }
+.xa-shell td small { display: block; width: fit-content; max-width: min(22vw,270px); margin-top: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px }
+.xa-shell td strong { font-size: 14px; font-weight: 500 }
+.xa-shell td .xa-row { flex-wrap: nowrap; gap: 6px }
+.xa-shell td .xa-btn { padding: 0 10px; min-height: 31px }
+.xa-shell td svg { width: 15px; height: 15px }
+.xa-shell tr:hover td { background: #161e31 }
+.xa-tag { color: #b1c6ff; background: #7e9ff51e; padding: 4px 9px; border-radius: 6px; white-space: nowrap; font-size: 12px }
+.xa-pages { justify-content: flex-end; gap: 10px; font-size: 12px; color: var(--xa-quiet); padding: 12px 18px; border-top: 1px solid var(--xa-line) }
+.xa-shop { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; align-items: start }
+.xa-shop .xa-panel { padding: 28px }
+.xa-shop .xa-row svg { color: var(--xa-blue); width: 22px; height: 22px }
+.xa-shop ol { margin: 0; padding-left: 22px; line-height: 2; font-size: 13px; color: #aab8d0 }
+.xa-shop li + li { margin-top: 8px }
+.xa-toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); padding: 11px 18px; display: flex; align-items: center; gap: 9px; background: #1e3040; color: #d2f7ee; box-shadow: 0 10px 32px #0004; border: 1px solid #344f5b; border-radius: 10px }
+.xa-dialog[open] { display: flex; flex-direction: column; padding: 0; margin: auto; width: min(460px,94vw); max-width: none; max-height: min(90dvh,960px); border: 1px solid #313e57; color: var(--xa-text); background: var(--xa-panel); border-radius: 16px; box-shadow: 0 20px 90px #01030a91; overflow: hidden; font-size: 14px; overflow-wrap: anywhere }
+.xa-dialog.xa-wide { width: min(740px,94vw) }
+.xa-dialog::backdrop { background: #020510b5; backdrop-filter: blur(5px) }
+.xa-dialog header, .xa-actions { padding: 16px 24px; border-bottom: 1px solid var(--xa-line); flex: none }
+.xa-body { padding: 24px; overflow: auto; overscroll-behavior: contain }
+.xa-dialog .xa-error { margin: 0 24px 18px }
+.xa-actions { border-bottom: 0; border-top: 1px solid var(--xa-line); justify-content: flex-end }
+.xa-divider { border-top: 1px solid var(--xa-line); padding-top: 18px }
+.xa-model-row { display: grid; grid-template-columns: minmax(0,1fr) 96px 106px 40px 32px; gap: 10px; align-items: center; font-size: 13px }
+.xa-model-row span:nth-child(4) { text-align: center }
+.xa-found { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+.xa-found .xa-check { padding: 10px 12px; background: #172035; border-radius: 8px }
+.xa-found .xa-check:has(:checked) { background: #203350; color: #b6dfff }
+.xa-spin { animation: xa-spin 1s linear infinite }
+@keyframes xa-spin { to { transform: rotate(360deg) } }
+@media (max-width: 1020px) {
+  .xa-layout { grid-template-columns: 176px minmax(0,1fr) }
+  .xa-side { padding-inline: 10px }
+  .xa-shop { grid-template-columns: minmax(0,1fr) }
+  .xa-content { padding-inline: 24px }
+  .xa-stats article { padding: 16px }
+}
+@media (max-width: 760px) {
+  .xa-layout { display: block }
+  .xa-side { position: static; height: auto; padding: 10px; border: 0; border-bottom: 1px solid var(--xa-line) }
+  .xa-side .xa-brand, .xa-side-bottom, .xa-side nav small { display: none }
+  .xa-side nav, .xa-side nav div { display: flex; margin: 0; gap: 4px; justify-content: center }
+  .xa-side nav button { padding: 9px 12px; gap: 6px; font-size: 13px }
+  .xa-top { min-height: 54px; padding-inline: 16px }
+  .xa-top .xa-row { gap: 5px }
+  .xa-shell .xa-mobile-logout { display: inline-flex }
+  .xa-content { padding: 20px 16px; gap: 16px }
+  .xa-stats { gap: 9px }
+  .xa-stats article { padding: 14px }
+  .xa-stats strong { font-size: 21px }
+  .xa-shell h1 { font-size: 23px }
+  .xa-tools { padding: 13px }
+  .xa-tools:has(select + select) { flex-wrap: wrap }
+  .xa-toast { top: auto; bottom: 22px; pointer-events: none }
+  .xa-auth { grid-template-columns: minmax(0,1fr); max-width: 444px }
+  .xa-auth form { padding: 34px 26px }
+  .xa-sky { display: none }
+}
+@media (max-width: 560px) {
+  .xa-side nav button { padding: 10px 6px; font-size: 12px }
+  .xa-side nav button svg, .xa-top .xa-row:first-child svg:first-child { display: none }
+  .xa-shell .xa-back { left: 24px }
+  .xa-stats article { padding: 12px 10px }
+  .xa-stats span { font-size: 12px }
+  .xa-stats strong { font-size: 18px }
+  .xa-shell .xa-tools select { min-width: 86px; padding-inline: 8px }
+  .xa-shell .xa-btn { padding-inline: 11px }
+  .xa-shell .xa-grid, .xa-found { grid-template-columns: minmax(0,1fr) }
+  .xa-model-row { grid-template-columns: minmax(0,1fr) 90px 40px 32px; gap: 6px }
+  .xa-model-row > :first-child { grid-column: 1 / -1 }
+  .xa-model-row:not(.xa-muted) { padding: 8px 0; border-top: 1px solid var(--xa-line) }
+  .xa-dialog header, .xa-actions, .xa-body { padding: 15px }
+  .xa-shop .xa-panel { padding: 19px }
+}
