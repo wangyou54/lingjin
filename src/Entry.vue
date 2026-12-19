@@ -1,133 +1,177 @@
 <script setup lang="ts">
-import {computed,defineAsyncComponent,onMounted,ref,watch,nextTick} from 'vue'
-import {ArrowRight,Eye,EyeOff,Mail,KeyRound,UserRound,LockKeyhole,X} from 'lucide-vue-next'
+import {computed,defineAsyncComponent,onMounted,onUnmounted,ref,watch} from 'vue'
+import {ArrowRight,Eye,EyeOff,ArrowLeft,UserRound,LockKeyhole,Mail,KeyRound,ShieldCheck} from 'lucide-vue-next'
 import {auth,identity} from './session'
-import Downloads from './Downloads.vue'
-import Landing from './Landing.vue'
 const App=defineAsyncComponent(()=>import('./App.vue'))
 const Admin=defineAsyncComponent(()=>import('./admin/Admin.vue'))
-const route=ref(location.hash)
-const admin=computed(()=>route.value==='#/admin')
-const ready=ref(false),expired=ref(false),opened=ref(false),dialog=ref<HTMLDialogElement>()
-const register=ref(false),name=ref(''),password=ref(''),error=ref(''),busy=ref(false)
-const repeat=ref(''),reveal=ref(false),dest=ref('')
+const admin=ref(location.hash==='#/admin'),ready=ref(false),expired=ref(false)
+type Mode='login'|'register'|'verify'
+type LoginResult={verificationRequired?:boolean,challengeId?:string,maskedEmail?:string,expiresIn?:number,cooldown?:number}
+const mode=ref<Mode>('login'),legacyLogin=ref(false)
+const name=ref(''),email=ref(''),code=ref(''),password=ref(''),repeat=ref('')
+const error=ref(''),notice=ref(''),busy=ref(false),sending=ref(false)
+const reveal=ref(false),cooldown=ref(0),sentTo=ref('')
+const challengeId=ref(''),maskedEmail=ref('')
+let timer:number|undefined
 const authenticated=computed(()=>ready.value&&(!identity.required||!!identity.username))
-const guest=computed(()=>!authenticated.value&&!admin.value&&ready.value)
-const labels:Record<string,string>={manual:'新建作品',auto:'AI 一键开书',import:'导入作品',shelf:'我的书架',member:'会员中心',styles:'文风广场',rank:'AI 扫榜',atelier:'AI 创作台',codex:'世界构建'}
+function stopTimer(){if(timer!==undefined){window.clearInterval(timer);timer=undefined}}
+function startCooldown(seconds:number){
+ stopTimer();cooldown.value=Math.max(0,Math.ceil(seconds||0))
+ if(!cooldown.value)return
+ timer=window.setInterval(()=>{cooldown.value=Math.max(0,cooldown.value-1);if(!cooldown.value)stopTimer()},1000)
+}
+function clearMessages(){error.value='';notice.value=''}
+function finish(){
+ password.value=repeat.value=code.value='';reveal.value=false;stopTimer();cooldown.value=0;sentTo.value=''
+ mode.value='login';challengeId.value='';maskedEmail.value='';clearMessages()
+ if(expired.value){expired.value=false;window.dispatchEvent(new Event('xinggui-resume'))}
+}
+function backToLogin(){
+ stopTimer();cooldown.value=0;mode.value='login';legacyLogin.value=false;code.value='';password.value='';reveal.value=false
+ challengeId.value='';maskedEmail.value='';clearMessages()
+}
+function togglePrimary(){
+ if(busy.value)return
+ mode.value=mode.value==='register'?'login':'register';legacyLogin.value=false
+ password.value=repeat.value=code.value='';reveal.value=false;clearMessages()
+}
+function toggleLegacy(){
+ if(busy.value)return
+ legacyLogin.value=!legacyLogin.value;password.value='';clearMessages()
+}
+async function sendCode(){
+ if(sending.value||cooldown.value>0||busy.value)return
+ const target=email.value.trim()
+ if(!target){error.value='请先填写邮箱';return}
+ sending.value=true;clearMessages()
+ try{
+  const res=await auth<{sent:boolean,maskedEmail?:string,cooldown?:number}>('auth/email-code',{email:target})
+  sentTo.value=target.toLowerCase();startCooldown(res.cooldown??60)
+  notice.value=`验证码已发送至 ${res.maskedEmail||target}，5 分钟内有效。`
+ }catch(e){error.value=(e as Error).message}finally{sending.value=false}
+}
+async function resend(){
+ if(sending.value||cooldown.value>0||busy.value)return
+ sending.value=true;clearMessages()
+ try{
+  const res=await auth<LoginResult>('auth/login/resend',{challengeId:challengeId.value})
+  if(res.challengeId)challengeId.value=res.challengeId
+  if(res.maskedEmail)maskedEmail.value=res.maskedEmail
+  startCooldown(res.cooldown??60)
+  notice.value=`验证码已重新发送至 ${maskedEmail.value}，5 分钟内有效。`
+ }catch(e){error.value=(e as Error).message}finally{sending.value=false}
+}
 async function boot(){
  error.value=''
- try{
-  await auth()
-  ready.value=true
-  if(guest.value&&(new URLSearchParams(location.search).has('desktop')||!['','#/','#/welcome'].includes(location.hash)))prompt('')
- }catch{error.value='连接失败，请检查网络后重试。'}
+ try{await auth();ready.value=true}
+ catch{error.value='连接失败，请检查网络后重试。'}
 }
-const email=ref(''),code=ref(''),sending=ref(false),seconds=ref(0),sent=ref('')
-async function sendCode(){
- if(sending.value||seconds.value||busy.value)return
- error.value='';sending.value=true
- const address=email.value.trim()
- try{
-  const response=await fetch('/api/auth/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:address})})
-  if(!response.ok)throw Error((await response.json()).error)
-  sent.value=address
-  seconds.value=60
-  const timer=window.setInterval(()=>{if(--seconds.value<=0)clearInterval(timer)},1000)
- }catch(e){error.value=(e as Error).message}
- finally{sending.value=false}
-}
-function change(signup:boolean){
- code.value=''
-
- register.value=signup
- repeat.value=password.value=error.value=''
- reveal.value=false
-}
-function prompt(where:string,signup=false){
- change(signup)
- dest.value=where
- opened.value=true
-}
-function cancel(){
- if(expired.value||busy.value)return
- opened.value=false
- change(false)
-}
-watch([opened,guest],async()=>{
- await nextTick()
- if(opened.value&&(guest.value||expired.value)&&!dialog.value?.open)dialog.value?.showModal()
- else if(!opened.value)dialog.value?.close()
-},{flush:'post'})
 async function enter(){
  if(busy.value)return
- if(register.value&&repeat.value!==password.value){error.value='两次密码不一致';return}
- busy.value=true;error.value=''
+ clearMessages()
+ if(mode.value==='register'){
+  if(repeat.value!==password.value){error.value='两次密码不一致';return}
+  if(!/^\d{6}$/.test(code.value.trim())){error.value='请输入 6 位邮箱验证码';return}
+  busy.value=true
+  try{
+   await auth('auth/register',{username:name.value.trim(),email:email.value.trim(),code:code.value.trim(),password:password.value})
+   finish()
+  }catch(e){error.value=(e as Error).message}finally{busy.value=false}
+  return
+ }
+ if(mode.value==='verify'){
+  if(!/^\d{6}$/.test(code.value.trim())){error.value='请输入 6 位邮箱验证码';return}
+  busy.value=true
+  try{
+   await auth('auth/login/verify',{challengeId:challengeId.value,code:code.value.trim()})
+   finish()
+  }catch(e){error.value=(e as Error).message}finally{busy.value=false}
+  return
+ }
+ busy.value=true
  try{
-  await auth(register.value?'auth/register':'auth/login',{username:expired.value?identity.username:name.value.trim(),password:password.value,...(register.value&&identity.verifyEmail?{email:email.value,code:code.value}:{})})
-  email.value=code.value=sent.value=''
-  password.value=repeat.value='';reveal.value=false
-  opened.value=false
-  if(expired.value){
-   expired.value=false
-   window.dispatchEvent(new Event('xinggui-resume'))
-  }
- }catch(e){error.value=(e as Error).message}
- finally{busy.value=false}
+  const payload=legacyLogin.value?{username:name.value.trim(),password:password.value}:{email:email.value.trim(),password:password.value}
+  const result=await auth<LoginResult>('auth/login',payload)
+  if(result.verificationRequired){
+   challengeId.value=result.challengeId||'';maskedEmail.value=result.maskedEmail||email.value.trim()
+   mode.value='verify';code.value='';password.value='';reveal.value=false
+   notice.value=`验证码已发送至 ${maskedEmail.value}，5 分钟内有效。`
+   startCooldown(result.cooldown??60)
+  }else finish()
+ }catch(e){error.value=(e as Error).message}finally{busy.value=false}
 }
+watch(email,value=>{
+ if(mode.value==='register'&&sentTo.value&&value.trim().toLowerCase()!==sentTo.value){
+  stopTimer();cooldown.value=0;notice.value='';sentTo.value=''
+ }
+})
 onMounted(()=>{
- window.addEventListener('hashchange',()=>{
-  route.value=location.hash
-  if(admin.value)cancel()
-  else if(guest.value&&!['','#/','#/welcome'].includes(route.value))prompt('')
- })
+ window.addEventListener('hashchange',()=>admin.value=location.hash==='#/admin')
  window.addEventListener('xinggui-expired',()=>{
-  if(expired.value)return
-  name.value=identity.username||''
-  expired.value=true;prompt('');error.value='登录已过期，请重新登录以继续保存。'
+  stopTimer();cooldown.value=0;sentTo.value='';mode.value='login';expired.value=true
+  email.value=identity.email||'';name.value=identity.username||'';legacyLogin.value=!identity.email
+  password.value=repeat.value=code.value='';reveal.value=false;challengeId.value='';maskedEmail.value=''
+  error.value='登录已过期，请重新登录以继续保存。';notice.value=''
  })
  boot()
 })
+onUnmounted(stopTimer)
 </script>
 <template>
- <App v-if="authenticated" :start="dest"/>
+ <App v-if="authenticated"/>
  <Admin v-else-if="admin&&ready"/>
- <Landing v-else-if="ready" @enter="prompt"/>
- <div v-else class="offline"><img src="/logo.svg" width="62" alt="星轨写作"><p v-if="error">{{error}}</p><button v-if="error" class="btn" @click="boot">重试</button></div>
- <Downloads :active="authenticated&&!admin&&!expired"/>
- <dialog v-if="guest||expired" ref="dialog" class="session sky-auth" aria-labelledby="auth-title" @cancel.prevent="cancel" @click.self="cancel">
-  <form @submit.prevent="enter">
-   <button v-if="!expired" type="button" class="sky-close" aria-label="关闭" :disabled="busy" @click="cancel"><X :size="20"/></button>
-   <div class="sky-logo"><img src="/logo.svg" alt="">星轨写作</div>
-   <h2 id="auth-title">{{register?'创建账号':labels[dest]?'登录后继续 · '+labels[dest]:'登录创作空间'}}</h2>
-   <label><UserRound/><input class="field" v-model="name" aria-label="用户名" required placeholder="用户名" autocomplete="username" autofocus :readonly="expired" minlength="3" maxlength="32"></label>
-   <label><LockKeyhole/><input class="field" :type="reveal?'text':'password'" v-model="password" aria-label="密码" required :placeholder="register?'设置 8 至 128 位密码':'密码'" :autocomplete="register?'new-password':'current-password'" minlength="8" maxlength="128"><button type="button" class="eye" :aria-label="reveal?'隐藏密码':'显示密码'" @click="reveal=!reveal"><EyeOff v-if="reveal"/><Eye v-else/></button></label>
-   <label v-if="register"><LockKeyhole/><input class="field" type="password" placeholder="再次输入密码" v-model="repeat" required autocomplete="new-password" minlength="8" maxlength="128"></label>
-   <template v-if="register&&identity.verifyEmail">
-    <label><Mail/><input class="field" type="email" aria-label="邮箱" placeholder="邮箱地址" autocomplete="email" v-model.trim="email" maxlength="254" required></label>
-    <div class="mail-row"><label><KeyRound/><input class="field" v-model.trim="code" placeholder="6 位验证码" aria-label="邮箱验证码" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required></label>
-     <button class="swap" type="button" :disabled="busy||sending||!!seconds||!email" @click="sendCode">{{seconds?seconds+' 秒后重发':sending?'发送中…':'获取验证码'}}</button>
+ <div class="session" v-if="(!authenticated&&(!admin||!ready))||expired">
+  <div v-if="!ready" class="offline"><img src="/logo.svg" width="62" alt=""><p v-if="error">{{error}}</p><button v-if="error" class="btn" @click="boot">重试</button></div>
+  <form v-else class="panel" @submit.prevent="enter">
+   <h1><img src="/logo.svg" width="45" alt="">星轨写作</h1>
+   <h2>{{mode==='register'?'创建账号':mode==='verify'?'邮箱安全验证':'登录创作空间'}}</h2>
+   <template v-if="mode==='verify'">
+    <p class="verify-hint"><ShieldCheck :size="18"/>检测到您的账号在异地登录，为保障安全，请完成邮箱验证。</p>
+    <p class="verify-mail">验证码已发送至 <strong>{{maskedEmail}}</strong></p>
+    <label><KeyRound/><input class="field" v-model="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="邮箱验证码" autocomplete="one-time-code"></label>
+    <p v-if="error" class="danger" role="alert">{{error}}</p>
+    <p v-if="notice" class="notice" role="status">{{notice}}</p>
+    <button class="btn primary" :disabled="busy||sending">{{busy?'请稍候…':'验证并登录'}}<ArrowRight/></button>
+    <div class="row between">
+     <button class="link" type="button" :disabled="busy||sending||cooldown>0" @click="resend">{{sending?'发送中…':cooldown>0?`${cooldown} 秒后可重新发送`:'重新发送验证码'}}</button>
+     <button class="link" type="button" :disabled="busy" @click="backToLogin"><ArrowLeft :size="15"/>返回登录</button>
     </div>
-    <small role="status" v-if="sent&&sent===email">已发送，请在 5 分钟内输入验证码。</small>
    </template>
-   <p v-if="error" role="alert">{{error}}</p>
-   <small v-if="register">账号支持 3 至 32 位汉字、字母、数字或 . _ -。为保障账号安全，系统记录注册和最近登录 IP，安全日志保留 90 天。</small>
-   <button class="sky-primary" :disabled="busy">{{busy?'请稍候…':register?'注册并登录':'登录'}}<ArrowRight/></button>
-   <button v-if="!expired" class="swap" type="button" :disabled="busy" @click="change(!register)">{{register?'返回登录':'注册新账号'}}</button>
+   <template v-else>
+    <label v-if="mode==='register'||legacyLogin"><UserRound/><input class="field" v-model="name" required placeholder="用户名" autocomplete="username" minlength="3" maxlength="32"></label>
+    <label v-if="mode==='register'||!legacyLogin"><Mail/><input class="field" v-model="email" required type="email" placeholder="邮箱" autocomplete="email" maxlength="254"></label>
+    <div v-if="mode==='register'" class="code-row">
+     <label><KeyRound/><input class="field" v-model="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="邮箱验证码" autocomplete="one-time-code"></label>
+     <button type="button" class="btn send" :disabled="sending||cooldown>0||busy" @click="sendCode">{{sending?'发送中…':cooldown>0?`${cooldown} 秒后重发`:'发送验证码'}}</button>
+    </div>
+    <label><LockKeyhole/><input class="field" :type="reveal?'text':'password'" v-model="password" required :placeholder="mode==='register'?'设置 8 至 128 位密码':'密码'" :autocomplete="mode==='register'?'new-password':'current-password'" minlength="8" maxlength="128"><button type="button" class="eye" :aria-label="reveal?'隐藏密码':'显示密码'" @click="reveal=!reveal"><EyeOff v-if="reveal"/><Eye v-else/></button></label>
+    <label v-if="mode==='register'"><LockKeyhole/><input class="field" type="password" placeholder="再次输入密码" v-model="repeat" required autocomplete="new-password" minlength="8" maxlength="128"></label>
+    <p v-if="error" class="danger" role="alert">{{error}}</p>
+    <p v-if="notice" class="notice" role="status">{{notice}}</p>
+    <small v-if="mode==='register'">注册须验证邮箱，验证码 5 分钟内有效。账号支持 3 至 32 位汉字、字母、数字或 . _ -。为保障账号安全，系统记录注册和最近登录 IP，安全日志保留 90 天。</small>
+    <small v-else-if="legacyLogin">尚未绑定邮箱的老账号可暂用用户名登录，登录后请在「账号安全」中绑定邮箱；绑定后仅支持邮箱登录与异地邮箱验证。</small>
+    <button class="btn primary" :disabled="busy||sending">{{busy?'请稍候…':mode==='register'?'注册并登录':'登录'}}<ArrowRight/></button>
+    <div v-if="!expired" class="row links">
+     <button class="link" type="button" @click="togglePrimary"><ArrowLeft v-if="mode==='register'" :size="15"/>{{mode==='register'?'返回登录':'注册新账号'}}</button>
+     <button v-if="mode==='login'" class="link" type="button" @click="toggleLegacy">{{legacyLogin?'使用邮箱登录':'老账号用用户名登录'}}</button>
+    </div>
+   </template>
   </form>
- </dialog>
+ </div>
 </template>
 <style scoped>
-.offline,form{display:flex;flex-direction:column;gap:17px;align-items:center}
-.offline{height:100dvh;justify-content:center}
-form{padding:38px clamp(24px,4vw,38px) 30px}
-.mail-row{display:flex;gap:8px;width:100%;align-items:center}.mail-row label{min-width:0}.mail-row input{padding-right:6px}.mail-row .swap{white-space:nowrap;padding:10px 8px}.mail-row button:disabled{opacity:.6}
-label{position:relative;width:100%}
-.eye{position:absolute;right:9px;top:5px;width:34px;height:34px}.eye svg{position:static;width:17px}
-.field{padding:0 44px;height:46px}.field:focus{border-color:#eac389}
-small{line-height:1.8;color:#a9b6cd}
-label svg{position:absolute;width:17px;left:15px;top:11px;color:var(--muted)}
-h2{font-weight:500;font-size:18px;margin:6px 0;color:#eef2ff}
-.sky-primary{height:46px;width:100%;margin-top:4px}
-.swap{font-size:14px;color:#efdcb2;padding:3px 20px}
-p{color:#ffabac;font-size:13px}
+.session{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;overflow:auto;padding:18px;background:linear-gradient(#05082136,#0407167a),url(/night.png) center / cover}
+.offline,form{display:flex;flex-direction:column;gap:18px;align-items:center}
+form{width:min(420px,94vw);padding:36px 32px;box-shadow:0 25px 100px #01031b80;background:linear-gradient(125deg,#192040de,#0c132bda);backdrop-filter:blur(20px)}
+label{position:relative}.eye{position:absolute;right:9px;top:5px;width:34px;height:34px}.eye svg{position:static;width:17px}.field{padding-right:45px}.row{justify-content:center}small{line-height:1.8}
+.row.between{justify-content:space-between;gap:10px}.row.between .link{font-size:13px}
+.code-row{display:flex;align-items:center;gap:8px;width:100%}.code-row label{flex:1;min-width:0}.code-row .field{padding-right:12px;letter-spacing:2px}
+.code-row .send{width:auto;flex:none;padding:0 14px;height:44px;font-size:13px}
+.verify-hint,.verify-mail{display:flex;align-items:flex-start;gap:8px;width:100%;font-size:14px;line-height:1.7;color:#d9dfff;margin:0}
+.verify-hint svg{flex:none;margin-top:3px;color:#9f8cff}.verify-mail{display:block;text-align:center;color:var(--muted)}.verify-mail strong{color:#eef0ff;font-weight:500;word-break:break-all}
+.notice{width:100%;font-size:13px;line-height:1.7;color:#a5e3c3;margin:0;text-align:center}
+label svg{position:absolute;width:17px;left:15px;top:10px;color:var(--muted)}
+h1{display:flex;align-items:center;gap:9px;letter-spacing:2px;font-size:23px}
+h2{font-weight:500;font-size:18px;margin:8px 0}small{color:var(--muted)}
+label,.row,form .btn{width:100%}.field{padding-left:43px;height:44px}form .btn{height:44px}
 </style>

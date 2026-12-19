@@ -14,14 +14,13 @@
     "check": "vue-tsc --noEmit",
     "start": "node server/index.mjs",
     "test": "node --test",
-    "smoke": "node scripts/smoke.mjs && node scripts/accounts-smoke.mjs && node scripts/atelier-smoke.mjs && node scripts/operations-smoke.mjs && node scripts/site-smoke.mjs",
-    "smoke:imports": "node scripts/imports-smoke.mjs"
+    "smoke": "node scripts/smoke.mjs && node scripts/accounts-smoke.mjs && node scripts/atelier-smoke.mjs && node scripts/operations-smoke.mjs && node scripts/admin-features-smoke.mjs && node scripts/writer-notify-smoke.mjs"
   },
   "dependencies": {
     "cheerio": "1.2.0",
     "fflate": "^0.8.2",
     "lucide-vue-next": "0.577.0",
-    "nodemailer": "^10.6.8",
+    "nodemailer": "10.6.8",
     "vue": "^3.5.28"
   },
   "devDependencies": {

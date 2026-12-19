@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import OrbitSelect from '../OrbitSelect.vue'
 import {computed,nextTick,ref,watch} from 'vue'
 import {ArrowUpRight,BookMarked,Check,Compass,Feather,Globe,Image,Landmark,Map as MapIcon,Network,NotebookPen,Pencil,Plus,ScrollText,Search,Sparkles,Swords,Text,Trash2,UserRound,UsersRound,WandSparkles,X} from 'lucide-vue-next'
 import type {Book} from '../types'
@@ -131,10 +130,10 @@ function inspire(key:string){
 function connections(name:string){
  return links.value.filter(l=>[l.values[0],l.values[2]].includes(name)).length
 }
-function chooseStyle(value:string|number){
- const s=styles.value[Number(value)]
+function chooseStyle(el:HTMLSelectElement){
+ const s=styles.value[Number(el.value)]
  if(s)editField('风格',s.name+' · '+s.description)
-
+ el.value=''
 }
 </script>
 <template>
@@ -191,7 +190,10 @@ function chooseStyle(value:string|number){
    </div>
    <article v-for="key in activeFields" :key="key" :data-setting="key">
     <header><h3><component :is="fieldDetails[key]![0]" :size="18"/>{{key}}</h3><button @click="inspire(key)"><Sparkles :size="15"/>AI 构思</button></header>
-    <OrbitSelect v-if="key==='风格'" label="套用文风" :placeholder="styles.length?'从文风广场套用':'暂无可用文风'" :disabled="!styles.length" :items="styles.map((s,i)=>({value:i,label:s.name,hint:s.genre}))" @update:model-value="chooseStyle"/>
+    <select v-if="key==='风格'" aria-label="套用文风" @change="chooseStyle($event.target as HTMLSelectElement)">
+     <option value="" disabled selected>从文风广场套用</option>
+     <option v-for="(style,i) in styles" :key="i" :value="i">{{style.name}} · {{style.genre}}</option>
+    </select>
     <textarea :aria-label="key" :value="key==='简介'?book.intro:book.notes[key]||''" @input="editField(key,($event.target as HTMLTextAreaElement).value)" :placeholder="fieldDetails[key]![1]"></textarea>
     <small>{{(key==='简介'?book.intro:book.notes[key]||'').replace(/\s/g,'').length}} 字</small>
    </article>
@@ -201,12 +203,12 @@ function chooseStyle(value:string|number){
   <form class="cx-form" role="dialog" aria-modal="true" @submit.prevent="commit()">
    <header><h3>{{modal==='raw'?selected+' · 原文编辑':(editing<0?'新建':'编辑')+item}}</h3><button type="button" @click="modal=''" aria-label="关闭窗口"><X :size="19"/></button></header>
    <template v-if="modal==='row'">
+    <datalist id="cx-people-list"><option v-for="name in roles" :key="name" :value="name"/></datalist>
     <div class="cx-inputs" :class="{coords:selected==='地图'}">
      <label v-for="(label,i) in fields" :key="i">{{label}}
       <textarea v-if="label==='简介'||label==='介绍'" v-model="values[i]" rows="4" :placeholder="label==='简介'?'性格、来历与目标':'在故事中的作用'"></textarea>
       <input v-else-if="selected==='地图'&&i>1" type="number" min="2" max="98" step="any" v-model="values[i]" required>
-      <OrbitSelect v-else-if="selected==='人物关系网'&&i!==1" editable required :label="label" v-model="values[i]" :placeholder="'输入'+label" :items="roles.map(n=>({value:n,label:n}))"/>
-      <input v-else v-model="values[i]" :required="i===0||selected==='人物关系网'" :placeholder="'输入'+label">
+      <input v-else v-model="values[i]" :list="selected==='人物关系网'&&i!==1?'cx-people-list':undefined" :required="i===0||selected==='人物关系网'" :placeholder="'输入'+label">
      </label>
     </div>
    </template>
