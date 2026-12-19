@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,nextTick,onMounted,onBeforeUnmount,reactive,ref,watch} from 'vue'
-import {ChartNoAxesColumn,ArrowLeft,ChevronLeft,Palette,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
+import {Orbit,ArrowLeft,ChevronLeft,Palette,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
 import {askAI,models,prefs,selected} from '../api'
 import {storageKey} from '../session'
 import {lengthOf,saveBook,uid} from '../library'
@@ -11,6 +11,8 @@ import Graph from './Graph.vue'
 import {openProject,exportBook,context,sources,type Project,type Version} from './project'
 import '../menus.css'
 import './desk.css'
+import Solar from './Solar.vue'
+import './solar.css'
 
 const props=defineProps<{book:Book,initial:string}>()
 const emit=defineEmits<{back:[],failure:[e:Error]}>()
@@ -24,6 +26,18 @@ const outline=computed(()=>'章纲@'+current.value.id)
 const prior=computed(()=>book.chapters[index.value-1])
 const following=computed(()=>book.chapters[index.value+1])
 const recap=ref(false)
+function parallax(event:PointerEvent){
+ if(event.pointerType!=='mouse'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const banner=event.currentTarget as HTMLElement
+ const rect=banner.getBoundingClientRect()
+ banner.style.setProperty('--drift',((event.clientX-rect.left)/rect.width-.5)*12+'px')
+ banner.style.setProperty('--tilt',((event.clientY-rect.top)/rect.height-.5)*6+'deg')
+}
+function centerSky(event:PointerEvent){
+ const banner=event.currentTarget as HTMLElement
+ banner.style.removeProperty('--drift')
+ banner.style.removeProperty('--tilt')
+}
 const paperKey=storageKey('studio-paper')
 const themes=['星夜','松墨','暖纸']
 const theme=ref(localStorage.getItem(paperKey)||themes[0])
@@ -220,6 +234,7 @@ function select(){
  const e=edit.value!
  selection.value=e.selectionEnd>e.selectionStart?{start:e.selectionStart,end:e.selectionEnd}:undefined
 }
+const composer=ref<HTMLTextAreaElement>()
 const input=ref(''),role=ref(studio.agents[0]!.id)
 const messages=computed(()=>studio.rooms[role.value]||[])
 const chats=computed(()=>models.value.filter(m=>m.kind==='chat').map(m=>({value:m.id,label:m.name,hint:m.channel})))
@@ -350,7 +365,7 @@ const checks=computed(()=>{
 <div class="pilot" :data-theme="theme" :class="{quiet,leftOpen:side==='left',rightOpen:side==='right'}">
  <header>
   <button title="返回书架" @click="back"><ArrowLeft/></button>
-  <img src="/logo.svg" width="30" alt="">
+  <span class="seal"><Orbit/></span>
   <strong>{{book.title}}</strong>
   <div class="stats"><span>全书 <b>{{total.toLocaleString()}}</b> 字</span><span>章节 <b>{{book.chapters.length}}</b></span><span>待回收 <b>{{threads.filter(t=>!t.startsWith('[已回收]')).length}}</b></span></div>
   <button class="sync" @click="store"><CloudCheck/>{{saved}}</button>
@@ -362,12 +377,13 @@ const checks=computed(()=>{
  </header>
  <button v-if="side" class="veil" aria-label="关闭面板" @click="side=''"></button>
  <aside class="catalog">
-  <div class="line"><strong><BookOpen/>章节目录</strong><button title="新建章节" @click="add"><Plus/></button></div>
   <button class="serial" aria-label="连载进度" @click="open('连载进度')">
-   <span><ChartNoAxesColumn/>连载进度<ChevronRight/></span>
+   <div aria-hidden="true" class="orbit-meter" :style="{'--done':360*finalized/book.chapters.length+'deg'}"><Orbit/></div>
+   <span>连载进度<ChevronRight/></span>
    <strong>{{finalized}} <small>/ {{book.chapters.length}} 章定稿</small></strong>
-   <i><em :style="{width:100*finalized/book.chapters.length+'%'}"></em></i>
+
   </button>
+  <div class="line"><strong><BookOpen/>章节目录</strong><button title="新建章节" @click="add"><Plus/></button></div>
   <label class="finder"><Search/><input v-model.trim="query" placeholder="搜索章节与正文"></label>
   <div class="tree">
    <button v-for="c in chapters" :key="c.id" :class="{on:c===current}" @click="choose(c.id)">
@@ -388,28 +404,29 @@ const checks=computed(()=>{
    <button class="palette" aria-label="纸张样式" title="纸张样式" @click="open('纸张样式')"><Palette/><span>纸张</span></button>
    <button class="compact end" aria-label="打开助手" @click="showInspector('AI 助手')"><PanelRight/></button>
   </nav>
-   <div class="titleline">
-    <div class="dial" :style="{'--arc':Math.min(count/goal*360,360)+'deg'}" :title="'本章进度 '+Math.floor(count/goal*100)+'%'"><span>{{String(index+1).padStart(2,'0')}}</span></div>
+   <div class="folio">
+   <div class="titleline" @pointermove="parallax" @pointerleave="centerSky">
+    <Solar/>
+    <div class="heading">
+     <small>CHAPTER　{{String(index+1).padStart(2,'0')}}</small>
     <input v-model="current.title" aria-label="章节标题" placeholder="章节标题" maxlength="180">
-    <button :disabled="size<=14" @click="size--">A−</button><button :disabled="size>=28" @click="size++">A+</button>
+    </div>
    </div>
-   <div class="steps">
-    <button :class="{active:inspector==='章纲'}" @click="showInspector('章纲')">01　章纲</button><ChevronRight/>
-    <button :disabled="busy" @click="run('按照章纲与上下文续写下一段正文')">02　续写</button><ChevronRight/>
-    <button :class="{active:inspector==='审校'}" @click="showInspector('审校')">03　审校</button><ChevronRight/>
-    <button :class="{active:inspector==='记忆'}" @click="showInspector('记忆')">04　记忆</button>
-    <div class="turn"><button aria-label="上一章" :disabled="!prior" @click="prior&&choose(prior.id)"><ChevronLeft/></button><button aria-label="下一章" :disabled="!following" @click="following&&choose(following.id)"><ChevronRight/></button></div>
-   </div>
+   <div class="pagebar">
+    <button aria-label="缩小字号" :disabled="size<=14" @click="size--">A−</button><button aria-label="放大字号" :disabled="size>=28" @click="size++">A+</button>
    <section v-if="prior" class="bridge">
     <button :aria-expanded="recap" @click="recap=!recap"><BookOpen/>上章回顾<span>{{prior.title}}</span><ChevronRight/></button>
     <div v-if="recap"><small>{{stale.has(prior.id)?'上章记忆待核对':book.notes['逐章记录@'+prior.id]||'上章末尾'}}</small><p>{{prior.content.slice(-600)}}</p></div>
    </section>
+    <div class="turn"><button aria-label="上一章" :disabled="!prior" @click="prior&&choose(prior.id)"><ChevronLeft/></button><span>{{index+1}} / {{book.chapters.length}}</span><button aria-label="下一章" :disabled="!following" @click="following&&choose(following.id)"><ChevronRight/></button></div>
+   </div>
    <section class="paper">
     <textarea ref="edit" :key="current.id" v-model="current.content" :style="{fontSize:size+'px'}" aria-label="章节正文" data-testid="manuscript-text" placeholder="写下这一章的第一句话…" @select="select" @mouseup="select" @keyup="select" @input="selection=undefined"></textarea>
     <div v-if="selection" role="toolbar" aria-label="选段工具" class="toolsbar" @mousedown.prevent>
      <button v-for="a in ['去痕','纠错','审稿','续写','扩写','润色','缩写']" :key="a" @click="run(a,a==='审稿'?'备忘录':'',true)">{{a}}</button>
     </div>
    </section>
+   </div>
    <footer><button class="quota" aria-label="本章字数目标" @click="open('本章字数目标')"><small>{{count.toLocaleString()}} / {{goal}} 字</small></button><progress :max="goal" :value="count"></progress>
     <button class="chain" :disabled="busy" @click="open('自动推演')"><Waypoints/>自动推演</button>
     <button class="accent" :disabled="busy" @click="run('承接上文续写正文，不重复原文')"><Sparkles/>AI 续写</button>
@@ -423,14 +440,18 @@ const checks=computed(()=>{
     <button :disabled="busy" title="创建助手" @click="open('创建助手')"><Plus/></button>
    </div>
    <div ref="log" class="chatlog">
-    <div v-if="!messages.length" class="welcome"><Sparkles/><b>与作品一起推演</b><p>参考最近 {{studio.depth}} 章、固定记忆和相关人物。</p></div>
-    <article v-for="(m,i) in messages" :key="i"><b>{{m.speaker}}</b><p>{{m.content}}</p></article>
+    <div v-if="!messages.length" class="welcome">
+     <span><Sparkles/></span><b>从这一章开始</b>
+     <p>结合前 {{studio.depth}} 章、固定记忆与人物关系</p>
+     <button v-for="hint in ['构思三个自然的转折','检查人物动机是否合理','设计章末的悬念']" :key="hint" @click="input=hint;composer?.focus()">{{hint}}<ChevronRight/></button>
+    </div>
+    <article :class="{mine:m.kind==='ask'}" v-for="(m,i) in messages" :key="i"><b>{{m.speaker}}</b><p>{{m.content}}</p></article>
     <p v-if="busy">正在{{phase||'生成'}}…</p>
     <button v-if="phase" @click="stop=true" :disabled="stop">本步后停止</button>
    </div>
    <button v-if="draft" class="preview" @click="open('预览写入')">预览写入<ChevronRight/></button>
    <form class="composer" @submit.prevent="run(input)">
-    <textarea v-model="input" aria-label="对话内容" placeholder="向助手提问，Ctrl + Enter 发送" @keydown.ctrl.enter.prevent="run(input)"></textarea>
+    <textarea ref="composer" v-model="input" aria-label="对话内容" placeholder="向助手提问，Ctrl + Enter 发送" @keydown.ctrl.enter.prevent="run(input)"></textarea>
     <div class="line">
      <OrbitSelect v-if="chats.length" v-model="prefs.chat" :disabled="busy" label="写作模型" :items="chats" :placeholder="selected()?.name"/>
      <small v-else>暂未配置写作模型</small>
@@ -474,6 +495,7 @@ const checks=computed(()=>{
     </article>
    </template>
   </section>
+    <button v-if="inspector==='章纲'" class="composeOutline" :disabled="busy" @click="run('按照章纲与上下文续写下一段正文')">按章纲续写</button>
     <button v-if="inspector==='章纲'" :disabled="busy" class="composeOutline" @click="run('结合已有前文，按目标、阻碍、转折、结尾悬念构思章纲',outline)"><Sparkles/>生成章纲</button>
   <div class="mind" :class="{short:inspector==='章纲'}">
    <button @click="open('人物图谱')"><Network/>人物图谱 <ChevronRight/></button>

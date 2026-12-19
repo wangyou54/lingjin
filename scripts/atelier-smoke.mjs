@@ -35,6 +35,10 @@ try{
  await page.goto('/#/write/old')
  await page.locator('.pilot').waitFor()
  await page.locator('.network circle').first().waitFor()
+ assert.equal(await page.locator('svg.solar > g > ellipse').count(),8)
+ await page.emulateMedia({reducedMotion:'reduce'})
+ assert.equal(await page.locator('.corona').evaluate(el=>getComputedStyle(el).animationName),'none')
+ await page.emulateMedia({reducedMotion:'no-preference'})
  if(process.env.PREVIEW)await page.screenshot({path:'.test-ui/pilot.png'})
  assert.equal(await page.getByText(/情节编排|设定库/).count(),0)
  await click('草稿')
@@ -210,6 +214,14 @@ try{
  await page.locator('.history button').filter({hasText:'更新记忆前'}).first().click()
  await click('恢复此版本')
  assert.equal(await page.getByPlaceholder('记录人物状态、事件、未解线索…').inputValue(),'')
+ const chapterTitle=page.getByLabel('章节标题')
+ await chapterTitle.fill('漫长的星际航行'.repeat(12))
+ for(const width of [320,390,768,1031,1440]){
+  await page.setViewportSize({width,height:740})
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  assert.ok(await body.evaluate(el=>el.clientHeight>240))
+ }
+ await chapterTitle.fill('第一章')
  assert.deepEqual(errors,[])
  console.log('✓ 旧链接和作品数据、上下文筛选、固定记忆、状态、查找替换、伏笔、选段纠错、手动备份、刷新及版本恢复')
 }finally{

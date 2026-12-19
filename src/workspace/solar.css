@@ -1,0 +1,105 @@
+/* Solar workspace */
+.pilot{--bg:#090d19;--pane:#101525;--rule:#262d43;--teal:#8adbe3;--tint:#ffc27c;--sun:#ffb86c;--dim:#9aa6c1;background:#090d19;color:#e7eaf8}
+.pilot header{background:linear-gradient(96deg,#141728,#101422 55%,#13182a);padding:0 20px}
+.pilot header strong{font-size:17px;letter-spacing:.06em}
+.pilot .seal{color:var(--sun);width:32px;height:32px;display:grid;place-items:center;background:radial-gradient(#fc9c3c40,transparent 72%)}
+.pilot .seal svg:not([viewBox=""]){width:26px;height:26px}
+.pilot .stats span+span{border-left:1px solid #33394e;padding-left:24px}
+.pilot .stats b{margin:0 4px;font-weight:500}
+.pilot .catalog{padding:16px 14px 14px;gap:12px}
+.pilot .catalog .line strong{font-size:14px;padding-left:3px}
+.pilot .catalog .line svg,.pilot .mind button svg:first-child{color:#ffbf77}
+.pilot .catalog .serial{display:grid;grid-template-columns:auto 1fr;gap:2px 13px;align-items:center;padding:16px 12px;background:radial-gradient(ellipse at 0 100%,#60362275,transparent 70%),linear-gradient(120deg,#2e2230,#1c2037);border:1px solid #493645;border-radius:14px}
+.pilot .serial .orbit-meter{grid-row:1/3;width:50px;aspect-ratio:1;padding:3px;background:conic-gradient(#ffc178 var(--done),#ffffff24 0);border-radius:50%}
+.pilot .orbit-meter svg:not([viewBox=""]){width:100%;height:100%;padding:9px;background:#251e29;border-radius:50%;color:#ffc17c}
+.pilot .catalog .serial strong{font-size:18px;line-height:1.3;color:#ffce96}
+.pilot .serial span{font-size:12px;color:#e7e6f2}
+.pilot .serial small{font-size:12px}
+.pilot .serial:hover{border-color:var(--sun)}
+.pilot .finder{font-size:13px;background:#0c1120;color:#94a0bb}
+.pilot .tree button{min-height:42px;gap:10px;font-size:13px}
+.pilot .tree small{color:#8896b2;font-variant-numeric:tabular-nums}
+.pilot .tree .on,.pilot .tree .on:hover{background:linear-gradient(90deg,#472f29,#2d2330);color:#ffd69e;box-shadow:inset 3px 0 #ffb467}
+.pilot .tree .on small{color:#e4ae79}
+.pilot .catalog .create,.pilot button.accent{background:linear-gradient(112deg,#ffcc85,#ffa067);color:#302018;font-weight:620;border-radius:9px;min-height:40px;box-shadow:0 3px 16px #ff964919}
+.pilot .catalog .create:hover,.pilot button.accent:hover{background:#ffd397}
+.pilot main{background:radial-gradient(ellipse at 80% 0,#23284280,transparent 58%),var(--bg)}
+.pilot main nav{min-height:54px;border:none;padding:0 3%}
+.pilot main nav button{height:auto;border-radius:7px;color:#b7bfd3}
+.pilot main nav button.on{background:#ffbd6312;color:#ffc785;box-shadow:none}
+.pilot .folio{background:#12192a;border:1px solid #2a334c;flex:1;min-height:0;display:flex;flex-direction:column;margin:0 3%;border-radius:16px;overflow:hidden}
+.pilot .titleline{position:relative;isolation:isolate;overflow:hidden;margin:0;min-height:clamp(112px,16vh,174px);padding:0 5%;background:radial-gradient(ellipse at 74% 60%,#5c3438,transparent 35%),radial-gradient(ellipse at 64% 100%,#26264a,transparent 64%),linear-gradient(115deg,#1b233d,#0b0f20)}
+.pilot .titleline:before,.pilot .network:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(#9dabec88 .65px,transparent 1px) 8px 3px/57px 73px,radial-gradient(#ffe9ce66 .6px,transparent 1px) 0 0/89px 37px;z-index:-1}
+.pilot .titleline svg.solar{width:60%;height:auto;max-height:116%;position:absolute;right:-1%;top:50%;transform:translateY(-50%);z-index:-1;mask-image:linear-gradient(90deg,transparent,black 14%,black 94%,transparent)}
+.pilot .heading{width:46%}
+.pilot .heading small{display:block;font:600 11px/1.5 system-ui;letter-spacing:.22em;color:#ffbd79;margin-bottom:9px}
+.pilot .heading input{font-size:clamp(21px,1.9vw,34px);letter-spacing:.025em;text-overflow:ellipsis;text-shadow:0 1px 10px #111524}
+.pilot .heading:focus-within{width:100%}
+.pilot .titleline:focus-within .solar{opacity:.25}
+.pilot .pagebar{display:flex;align-items:flex-start;gap:3px;border-bottom:1px solid var(--rule);padding:7px 3%;background:#141c30}
+.pilot .pagebar button,.pilot .turn{font-size:12px;color:#aebad3}
+.pilot .turn{align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pilot .bridge{margin:0;background:none;border:none;border-left:1px solid #313850;border-radius:0;min-width:0}
+.pilot .bridge button{padding:5px 12px}
+.pilot .bridge span{color:#909ebd}
+.pilot .folio .paper{margin:0;border:none;background:#12192a;box-shadow:none;border-radius:0}
+.pilot .folio .paper textarea{padding:clamp(18px,3vh,34px) 5%;line-height:2.07;color:#dce2ee;caret-color:#ffc278}
+.pilot[data-theme="松墨"] .folio .paper{background:#172e30}
+.pilot[data-theme="暖纸"] .folio .paper{background:#f3ebdc}
+.pilot[data-theme="暖纸"] .folio .paper textarea{color:#413529;caret-color:#413529}
+.pilot footer{margin:13px 3%}
+.pilot footer .chain{color:#edc294}
+.pilot progress{accent-color:#ffb86c}
+.pilot .inspector{padding:0 17px 12px;background:linear-gradient(#14192d,#101525 45%)}
+.pilot .inspector nav{min-height:54px}
+.pilot .inspector nav button.on{color:#ffca89}
+.pilot .composer,.pilot .brief input,.pilot .brief textarea,.pilot .notes textarea{background:#0d1221;border:1px solid #2a344d;border-radius:9px}
+.pilot .composer:focus-within,.pilot .brief :focus,.pilot .finder:focus-within{border-color:#bb8655}
+.pilot .welcome{padding:6% 4% 5%;text-align:center}
+.pilot .welcome span{display:grid;place-items:center;margin:0 auto 6px;width:50px;height:50px;background:radial-gradient(#ffbc703b,transparent 72%)}
+.pilot .welcome span svg:not([viewBox=""]){width:25px;height:25px;color:#ffc171;margin:0}
+.pilot .welcome p{font-size:12px}
+.pilot .welcome button{font-size:13px;justify-content:space-between;width:100%;margin-top:7px;background:#1b2338;border:1px solid #29334a;padding:8px 11px;color:#c7d1e6}
+.pilot .welcome button:hover{border-color:#ffbf77}
+.pilot .chatlog article{background:#181f32;border-radius:10px;padding:12px;margin:8px 0}
+.pilot .chatlog article.mine{background:#252538;margin-left:10%}
+.pilot .chatlog article.mine b{color:var(--sun)}
+.pilot .chatlog article p{margin-bottom:0}
+.pilot .network{position:relative;isolation:isolate;background:radial-gradient(ellipse,#242f50,#0c1121);border:1px solid var(--rule);border-radius:12px}
+.pilot .network p{background:#0b12208c;padding:7px;font-size:12px}
+.pilot .mind>button{justify-content:flex-start;width:100%}
+.pilot .mind>button svg:last-child{margin-left:auto}
+.pilot .composeOutline,.pilot .preview{color:#ffd397;background:#3a2b2b}
+.pilot dialog{background:#141a2b;border-color:#343f5c}
+.pilot dialog::backdrop{background:#040714b8}
+.pilot .swatches button[aria-pressed=true]{border-color:var(--sun)}
+@media(prefers-reduced-motion:no-preference){
+ .pilot .titleline svg.solar{transform:translate(var(--drift,0px),-50%) rotate(var(--tilt,0deg));transition:transform .45s ease-out,opacity .24s}
+ .pilot .heading{transition:width .22s}
+ .pilot .corona{animation:solarPulse 7s ease-in-out infinite alternate}
+ .pilot .serial:hover .orbit-meter svg{transform:rotate(35deg)}
+ .pilot .orbit-meter svg{transition:transform .5s}
+ @keyframes solarPulse{from{opacity:.78}to{opacity:1}}
+}
+@media(max-width:1150px){
+ .pilot .heading{width:50%}
+ .pilot .catalog .serial{padding:12px 8px;gap:2px 9px}
+ .pilot .serial .orbit-meter{width:42px}
+ .pilot .serial small{font-size:11px}
+}
+@media(max-width:600px){
+ .pilot header{padding:0 6px}
+ .pilot .seal{display:none}
+ .pilot .titleline{min-height:98px}
+ .pilot main nav{min-height:43px;padding:0 5px}
+ .pilot .heading small{font-size:9px;margin-bottom:5px}
+ .pilot .heading input{font-size:18px}
+ .pilot .folio{margin:0 2%;border-radius:12px}
+ .pilot .pagebar{padding:3px 2%}
+ .pilot .pagebar button{padding:5px}
+ .pilot .bridge span{display:none}
+ .pilot .bridge button{gap:5px}
+ .pilot .bridge:has([aria-expanded=true]){position:absolute;z-index:3;background:#141c30;width:92%;border-radius:9px;box-shadow:0 10px 25px #0006}
+ .pilot footer{margin:9px 2%}
+}
+@media(max-height:570px){.pilot .titleline{min-height:60px}.pilot .heading small{display:none}.pilot .pagebar{padding-block:0}.pilot footer{margin-block:4px}}

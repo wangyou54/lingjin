@@ -1,9 +1,9 @@
 .pilot{--bg:#101622;--pane:#161e2e;--rule:#293347;--dim:#93a3bb;--tint:#ada5ff;--teal:#78dec3;display:grid;grid-template-columns:clamp(212px,18%,305px) minmax(0,1fr) clamp(315px,25%,458px);grid-template-rows:60px minmax(0,1fr);background:var(--bg);height:100dvh;color:#dae2f1;font:14px/1.55 system-ui,sans-serif}
-.pilot button,.pilot strong,.pilot header,.pilot nav,.pilot .line,.pilot .titleline,.pilot footer,.pilot .steps,.pilot .finder,.pilot .tabs,.pilot .stats,.pilot .notice{display:flex;align-items:center;gap:8px}
+.pilot button,.pilot strong,.pilot header,.pilot nav,.pilot .line,.pilot .titleline,.pilot footer,.pilot .finder,.pilot .tabs,.pilot .stats,.pilot .notice{display:flex;align-items:center;gap:8px}
 .pilot button{color:#acbbd2;border-radius:7px;min-height:33px;padding:6px 10px;white-space:nowrap;justify-content:center}
 .pilot button:hover,.pilot button.on{color:#e1deff;background:#303956}
 .pilot button.on{box-shadow:inset 0 -2px var(--tint)}
-.pilot svg:not([viewBox="0 0 330 228"]){width:16px;height:16px}
+.pilot svg:not([viewBox="0 0 330 228"],.solar){width:16px;height:16px}
 .pilot button.accent{background:#7565e5;color:white;padding:8px 15px}
 .pilot .accent:hover{background:#8877ff}
 .pilot small,.pilot p{color:var(--dim);font-size:13px;line-height:1.7}
@@ -30,10 +30,7 @@
 .pilot nav{min-height:50px;border-bottom:1px solid var(--rule);padding:0 15px;gap:3px}
 .pilot nav button{font-size:13px;border-radius:0;height:100%}
 .pilot nav button.on{background:transparent;color:var(--tint)}
-.pilot .titleline{margin:clamp(16px,3vh,38px) 5% 10px}
 .pilot .titleline input{font-size:clamp(20px,1.7vw,32px);font-weight:650;color:#f4f6ff}
-.pilot .steps{margin:0 5% 14px;gap:2px;color:#465572}
-.pilot .steps button{font-size:12px;color:#acb9d6;padding:3px 6px}
 .pilot .paper{position:relative;margin:0 4%;flex:1;min-height:0;background:#1c2536;border:1px solid #303b51;border-radius:10px;overflow:hidden;box-shadow:0 15px 50px #080d181f}
 .pilot .paper:focus-within,.pilot .composer:focus-within,.pilot .finder:focus-within{border-color:#63659c}
 .pilot .paper textarea{padding:clamp(18px,2.2vw,48px);color:#e5eaf3;letter-spacing:.04em;line-height:2.12;height:100%;font-family:'Songti SC','STSong','Microsoft YaHei',serif;scroll-padding-bottom:70px}
@@ -84,13 +81,10 @@
 @media(max-width:600px){
  .pilot header{gap:1px;padding:0 6px}
  .pilot button{padding:6px}
- .pilot header img,.pilot main nav svg:not(.compact svg),.pilot .steps svg{display:none}
+ .pilot header img,.pilot main nav svg:not(.compact svg){display:none}
  .pilot main nav{justify-content:space-between;padding:0 6px}
- .pilot .steps{margin:0 3% 9px;justify-content:space-between}
- .pilot .steps button{font-size:11px}
  .pilot .toolsbar button{font-size:12px}
  .pilot footer{gap:5px}.pilot progress{display:none}.pilot footer button.accent{padding:7px}.pilot footer small{font-size:11px}
- .pilot .titleline{margin:12px 4%}
 }
 
 .pilot .tree .定稿,.pilot .source summary{color:var(--teal)}
@@ -116,11 +110,6 @@
 .pilot header{background:linear-gradient(112deg,#1e2541,#162339 58%,#16283b)}
 .pilot main nav{padding:0 4%;gap:5px}
 .pilot main nav .palette{margin-left:auto}
-.pilot .titleline{gap:12px;margin:clamp(14px,2.5vh,30px) 4% 8px}
-.pilot .dial{width:44px;aspect-ratio:1;flex:none;border-radius:50%;background:conic-gradient(var(--teal) var(--arc),#35435e 0);padding:3px}
-.pilot .dial span{display:grid;place-items:center;background:#172238;color:var(--teal);height:100%;border-radius:50%;font:bold 15px Georgia}
-.pilot .steps{margin:0 4% 10px}
-.pilot .steps button.active,.pilot .steps button:hover{background:#343657;color:#cdc8ff}
 .pilot .turn{display:flex;margin-left:auto}
 .pilot .turn button:disabled{opacity:.3}
 .pilot .bridge{margin:0 4% 9px;border:1px solid #314256;border-radius:9px;background:linear-gradient(100deg,#1a303d,#182338);overflow:auto;max-height:25vh}
@@ -159,21 +148,16 @@
 @media(max-width:600px){
  .pilot main nav{gap:1px;padding:0 4px}
  .pilot main nav button{font-size:12px;padding:5px}
- .pilot .titleline{gap:6px;margin:10px 4% 6px}
- .pilot .dial{width:32px;padding:2px}
- .pilot .dial span{font-size:12px}
- .pilot .turn{display:none}
  .pilot .versions{grid-template-columns:1fr}
  .pilot .versions p{height:auto;max-height:16vh}
  .pilot .versions textarea{height:25vh}
  .pilot .bridge button{padding:6px 10px}
 }
-@media(max-height:550px){.pilot .bridge{max-height:14vh}.pilot .steps{display:none}}
+@media(max-height:550px){.pilot .bridge{max-height:14vh}}
 .pilot .mind.short .network svg{max-height:17vh}
 .pilot .brief label{margin-top:9px}
 .pilot .brief textarea{height:14vh}
 .pilot .composeOutline{margin-top:5px;flex-shrink:0}
-@media(max-width:1030px){.pilot .steps button.active{background:transparent;color:#acb9d6}}
 
 /* Serial progress */
 .pilot .serial{display:grid;justify-content:stretch;text-align:left;padding:13px 15px;gap:7px;border-radius:12px;border:1px solid #454675;background:radial-gradient(ellipse at 100% 0%,#444073,transparent 65%),linear-gradient(120deg,#242a49,#1b2439)}
@@ -181,8 +165,6 @@
 .pilot .serial span svg:last-child{margin-left:auto}
 .pilot .serial strong{padding:0;font-size:22px;color:#fff;align-items:baseline}
 .pilot .serial small{font-weight:400;color:#b8bfdf}
-.pilot .serial i,.pilot .serial em{display:block;height:4px;border-radius:6px;background:#454d69}
-.pilot .serial em{background:linear-gradient(90deg,#9788ff,#7fe2cf)}
 .pilot .trend{background:linear-gradient(125deg,#252d4f,#172943);border:1px solid #364568;border-radius:14px;padding:16px 20px}
 .pilot .trend strong{font-size:20px;justify-content:space-between}
 .pilot .trend small{font-size:12px;font-weight:400;color:#becbe6}
@@ -210,4 +192,4 @@
  .pilot .overview .trend small{font-size:11px}
  .pilot .overview .trend strong{font-size:16px;flex-wrap:wrap}
 }
-@media(max-height:630px){.pilot .serial strong,.pilot .serial i{display:none}}
+@media(max-height:630px){.pilot .serial strong{display:none}}
