@@ -1,52 +1,47 @@
 <script setup lang="ts">
-const planets=[
- {orbit:53,angle:153,size:4,tone:'#e1c9b4'},
- {orbit:79,angle:340,size:7,tone:'#ffb55e'},
- {orbit:112,angle:36,size:10,tone:'#50b6fc'},
- {orbit:139,angle:202,size:6,tone:'#e27a46'},
- {orbit:170,angle:134,size:22,tone:'#d99569'},
- {orbit:206,angle:345,size:18,tone:'#ffd495'},
- {orbit:249,angle:32,size:10,tone:'#8cdbeb'},
- {orbit:290,angle:215,size:12,tone:'#4080ed'}
-].map(p=>{
- const a=p.angle*Math.PI/180
- const x=p.orbit*Math.cos(a),y=p.orbit*.28*Math.sin(a)
- return {...p,x,y,light:Math.atan2(y,x)*180/Math.PI}
-})
-const stars=Array.from({length:185},(_,i)=>({
- x:(Math.sin(17*i)*2537)%340,y:(Math.cos(11*i)*1351)%103,r:i%11===0?1.2:.6
+// Stable positions avoid repainting the star field while typing.
+const points=Array.from({length:1150},(_,i)=>({
+ x:Math.abs(Math.sin(i*12.9898)*43758.5453)%1600,
+ y:Math.abs(Math.sin(i*78.233)*12417.34)%1000,
+ r:i%43===0?1.7:i%9===0?1:.55
 }))
 </script>
 <template>
-<svg class="solar" viewBox="-270 -90 540 180" aria-hidden="true">
+<svg class="solar" aria-hidden="true" viewBox="0 0 1600 1000" preserveAspectRatio="none">
  <defs>
-  <radialGradient id="corona">
-   <stop stop-color="#fffad0"/><stop offset=".29" stop-color="#ffad37"/>
-   <stop offset=".39" stop-color="#ff7c16" stop-opacity=".7"/><stop offset=".65" stop-color="#e8581b" stop-opacity=".2"/><stop offset="1" stop-color="#fa5a12" stop-opacity="0"/>
-  </radialGradient>
-  <radialGradient id="core" cx=".45" cy=".45" r=".57">
-   <stop stop-color="#fffbd4"/><stop offset=".65" stop-color="#ffcf55"/><stop offset=".93" stop-color="#ff9131"/><stop offset="1" stop-color="#fff9b7"/>
-  </radialGradient>
-  <radialGradient id="shadow" cx=".01" cy=".5" r=".94">
-   <stop stop-color="#fffff6" stop-opacity=".8"/><stop offset=".35" stop-color="#ffdfbd" stop-opacity=".1"/><stop offset=".75" stop-color="#130e21" stop-opacity=".79"/><stop offset="1" stop-color="#080c1c" stop-opacity=".97"/>
-  </radialGradient>
-  <filter id="granules"><feTurbulence baseFrequency=".25" numOctaves="4" seed="4"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+  <radialGradient id="dust"><stop stop-color="#6b97a7" stop-opacity=".4"/><stop offset="1" stop-color="#375873" stop-opacity="0"/></radialGradient>
+  <radialGradient id="sunlight"><stop stop-color="#fff6ce"/><stop offset=".24" stop-color="#ffb15d" stop-opacity=".9"/><stop offset=".47" stop-color="#d2623a" stop-opacity=".35"/><stop offset="1" stop-color="#ac614a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="sat" cx=".8" cy="1" r=".87"><stop stop-color="#fee2ae"/><stop offset=".3" stop-color="#b5918a"/><stop offset=".65" stop-color="#37465b"/><stop offset="1" stop-color="#0d1728"/></radialGradient>
+  <radialGradient id="ocean" cx=".66" cy=".65" r=".68"><stop stop-color="#050e1f"/><stop offset=".71" stop-color="#0e2036"/><stop offset=".91" stop-color="#236489"/><stop offset=".974" stop-color="#7bc3d0"/><stop offset="1" stop-color="#ffdaaa"/></radialGradient>
+  <linearGradient id="ice"><stop stop-color="#617388"/><stop offset=".33" stop-color="#eed6b9"/><stop offset=".78" stop-color="#ac9c89"/><stop offset="1" stop-color="#526881"/></linearGradient>
+  <pattern id="haze" width="240" height="240" patternUnits="userSpaceOnUse"><rect width="240" height="240" filter="url(#noise)"/></pattern>
+  <filter id="noise" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".032" numOctaves="5" stitchTiles="stitch"/></filter>
  </defs>
- <circle v-for="(s,i) in stars" :key="i" :cx="s.x" :cy="s.y" :r="s.r" fill="#fff" :opacity=".25+i%6*.12"/>
- <g transform="rotate(-9)">
-  <ellipse v-for="p in planets" :key="p.orbit" :rx="p.orbit" :ry="p.orbit*.28" stroke="#e0cdf5" stroke-opacity=".32" fill="none" stroke-width=".8"/>
-  <circle r="107" fill="url(#corona)" class="corona"/>
-  <circle r="35" fill="url(#core)"/>
-  <circle r="35" filter="url(#granules)" opacity=".55" style="mix-blend-mode:overlay"/>
-  <circle r="35" fill="none" stroke="#ffe89f" stroke-width="1.4"/>
-  <g v-for="(p,i) in planets" :key="i" :transform="'translate('+p.x+' '+p.y+')'">
-   <ellipse v-if="i===5" rx="34" ry="7" fill="none" stroke="#c9ac83" stroke-width="5"/>
-   <circle :r="p.size" :fill="p.tone"/>
-   <path v-if="i===4" d="M-18 -10Q0 -2 18 -10M-21 -2Q0 5 21 -2M-19 8Q0 16 19 8" stroke="#ffe2b7" stroke-width="4" fill="none"/>
-   <path v-if="i===2" d="M-8 -4L-4 -8 0 -6 -2 -1 3 1 0 7 -4 1Z" fill="#b8d9ae"/>
-   <circle :r="p.size" fill="url(#shadow)" :transform="'rotate('+p.light+')'"/>
-   <path v-if="i===5" d="M-34 0a34 7 0 0 0 68 0" stroke="#e4c796" stroke-width="4" fill="none"/>
-  </g>
+ <ellipse cx="230" cy="530" rx="1100" ry="270" transform="rotate(-29 230 530)" fill="url(#dust)"/>
+ <ellipse cx="1470" cy="510" rx="490" ry="840" fill="url(#dust)"/>
+ <g v-once fill="#fff4dc"><circle v-for="(p,i) in points" :key="i" :cx="p.x" :cy="p.y" :r="p.r" :opacity=".25+(i%5)*.13"/></g>
+ <g transform="rotate(-24 810 600)" fill="none" stroke="#e3caaa" stroke-opacity=".21">
+  <ellipse v-for="n in 8" :key="n" cx="810" cy="600" :rx="470+n*102" :ry="130+n*57"/>
  </g>
+ <svg x="-11%" y="9%" width="40%" height="51%" viewBox="-300 -220 600 440">
+  <g transform="rotate(-23)">
+   <ellipse rx="276" ry="48" fill="none" stroke="url(#ice)" stroke-width="18"/>
+   <circle r="135" fill="url(#sat)"/>
+   <circle r="135" fill="url(#haze)" opacity=".19" style="mix-blend-mode:soft-light"/>
+   <g fill="none" stroke="url(#ice)">
+    <path v-for="n in 18" :key="n" :d="'M-'+(206+n*5)+' 0a'+(206+n*5)+' '+(36+n*.9)+' 0 0 0 '+(412+n*10)+' 0'" :stroke-width="n===13||n===9?.5:3.1" :opacity="n<6?.25:n%2?.92:.65"/>
+   </g>
+  </g>
+ </svg>
+ <svg x="70%" y="1%" width="35%" height="49%" viewBox="-260 -260 520 520">
+  <circle class="corona" r="260" fill="url(#sunlight)"/>
+  <circle r="57" fill="#fff2b7" stroke="#ffda86" stroke-width="4"/>
+  <circle r="56" fill="url(#haze)" opacity=".4" style="mix-blend-mode:overlay"/>
+  <circle cx="88" cy="-51" r="16" fill="url(#sat)"/>
+ </svg>
+ <svg x="73%" y="54%" width="61%" height="98%" viewBox="-500 -500 1000 1000">
+  <circle r="460" fill="url(#ocean)" stroke="#82cee2" stroke-width="2"/>
+  <circle r="460" fill="url(#haze)" opacity=".4" style="mix-blend-mode:soft-light"/>
+ </svg>
 </svg>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,nextTick,onMounted,onBeforeUnmount,reactive,ref,watch} from 'vue'
-import {Orbit,ArrowLeft,ChevronLeft,Palette,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
+import {Orbit,ArrowLeft,ChevronLeft,Palette,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,ListTree,NotebookPen,ScanText,Brain,Grid2X2,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
 import {askAI,models,prefs,selected} from '../api'
 import {storageKey} from '../session'
 import {lengthOf,saveBook,uid} from '../library'
@@ -12,7 +12,7 @@ import {openProject,exportBook,context,sources,type Project,type Version} from '
 import '../menus.css'
 import './desk.css'
 import Solar from './Solar.vue'
-import './solar.css'
+
 
 const props=defineProps<{book:Book,initial:string}>()
 const emit=defineEmits<{back:[],failure:[e:Error]}>()
@@ -25,21 +25,21 @@ const index=computed(()=>book.chapters.indexOf(current.value))
 const outline=computed(()=>'章纲@'+current.value.id)
 const prior=computed(()=>book.chapters[index.value-1])
 const following=computed(()=>book.chapters[index.value+1])
-const recap=ref(false)
+const recap=ref(false),graphOpen=ref(true)
 function parallax(event:PointerEvent){
  if(event.pointerType!=='mouse'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const banner=event.currentTarget as HTMLElement
  const rect=banner.getBoundingClientRect()
  banner.style.setProperty('--drift',((event.clientX-rect.left)/rect.width-.5)*12+'px')
- banner.style.setProperty('--tilt',((event.clientY-rect.top)/rect.height-.5)*6+'deg')
+ banner.style.setProperty('--rise',((event.clientY-rect.top)/rect.height-.5)*8+'px')
 }
 function centerSky(event:PointerEvent){
  const banner=event.currentTarget as HTMLElement
  banner.style.removeProperty('--drift')
- banner.style.removeProperty('--tilt')
+ banner.style.removeProperty('--rise')
 }
 const paperKey=storageKey('studio-paper')
-const themes=['星夜','松墨','暖纸']
+const themes=['月白','星夜','松墨','暖纸']
 const theme=ref(localStorage.getItem(paperKey)||themes[0])
 watch(theme,value=>localStorage.setItem(paperKey,value))
 const summary=computed(()=>'逐章记录@'+current.value.id)
@@ -174,7 +174,7 @@ onBeforeUnmount(()=>{
  window.removeEventListener('keydown',hotkey);window.removeEventListener('xinggui-save',flush);window.removeEventListener('pagehide',flush)
 })
 function open(name:string){
- if(name==='连载进度')filter.value='全部'
+ if(name==='连载进度'){side.value='';filter.value='全部'}
  if(name==='本章字数目标')goalInput.value=goal.value
  popup.value=name
  dialog.value?.showModal()
@@ -291,7 +291,7 @@ function addAgent(){
  role.value=aid;roleName.value=instruction.value='';dialog.value?.close()
 }
 function showInspector(tab:string){
- inspector.value=tab;side.value=matchMedia('(max-width:1030px)').matches?'right':'';quiet.value=false
+ inspector.value=tab;side.value='right';quiet.value=false
 }
 async function run(action:string,target='',range=false){
  if(!action.trim()||busy.value)return
@@ -363,11 +363,14 @@ const checks=computed(()=>{
 </script>
 <template>
 <div class="pilot" :data-theme="theme" :class="{quiet,leftOpen:side==='left',rightOpen:side==='right'}">
+ <div class="space" @pointermove="parallax" @pointerleave="centerSky"><Solar/></div>
  <header>
-  <button title="返回书架" @click="back"><ArrowLeft/></button>
+  <button title="返回书架" aria-label="返回书架" @click="back"><ArrowLeft/></button>
   <span class="seal"><Orbit/></span>
   <strong>{{book.title}}</strong>
-  <div class="stats"><span>全书 <b>{{total.toLocaleString()}}</b> 字</span><span>章节 <b>{{book.chapters.length}}</b></span><span>待回收 <b>{{threads.filter(t=>!t.startsWith('[已回收]')).length}}</b></span></div>
+  <button class="summary" @click="open('连载进度')">{{total.toLocaleString()}} 字 · {{book.chapters.length}} 章</button>
+  <button title="查找替换" aria-label="查找替换" @click="search"><Search/></button>
+  <button title="纸张样式" aria-label="纸张样式" @click="open('纸张样式')"><Palette/></button>
   <button class="sync" @click="store"><CloudCheck/>{{saved}}</button>
   <button title="版本记录" aria-label="版本记录" @click="version=undefined;open('版本记录')"><History/></button>
   <MenuButton title="导出" label="导出"><template #trigger><Download/></template>
@@ -376,14 +379,14 @@ const checks=computed(()=>{
   <button :title="quiet?'退出专注':'专注写作'" @click="quiet=!quiet;side=''"><Minimize2 v-if="quiet"/><Maximize2 v-else/></button>
  </header>
  <button v-if="side" class="veil" aria-label="关闭面板" @click="side=''"></button>
- <aside class="catalog">
+ <aside v-if="side==='left'" class="catalog">
+  <div class="line"><strong><BookOpen/>章节目录</strong><button aria-label="关闭目录" @click="side=''"><X/></button></div>
   <button class="serial" aria-label="连载进度" @click="open('连载进度')">
    <div aria-hidden="true" class="orbit-meter" :style="{'--done':360*finalized/book.chapters.length+'deg'}"><Orbit/></div>
    <span>连载进度<ChevronRight/></span>
    <strong>{{finalized}} <small>/ {{book.chapters.length}} 章定稿</small></strong>
 
   </button>
-  <div class="line"><strong><BookOpen/>章节目录</strong><button title="新建章节" @click="add"><Plus/></button></div>
   <label class="finder"><Search/><input v-model.trim="query" placeholder="搜索章节与正文"></label>
   <div class="tree">
    <button v-for="c in chapters" :key="c.id" :class="{on:c===current}" @click="choose(c.id)">
@@ -395,45 +398,45 @@ const checks=computed(()=>{
   <button class="create" @click="add"><Plus/>新建章节</button>
  </aside>
  <main>
-  <nav>
-   <button class="compact" aria-label="显示目录" @click="quiet=false;side='left'"><PanelLeft/></button>
-   <button class="on" @click="open('章节状态')"><FileText/>{{status}}</button>
-   <button @click="open('AI 上下文')"><Layers/>上下文</button>
-   <button aria-label="伏笔追踪" @click="open('伏笔追踪')"><Waypoints/>伏笔</button>
-   <button aria-label="查找替换" title="查找替换 Ctrl + F" @click="search"><Search/>查找</button>
-   <button class="palette" aria-label="纸张样式" title="纸张样式" @click="open('纸张样式')"><Palette/><span>纸张</span></button>
-   <button class="compact end" aria-label="打开助手" @click="showInspector('AI 助手')"><PanelRight/></button>
-  </nav>
-   <div class="folio">
-   <div class="titleline" @pointermove="parallax" @pointerleave="centerSky">
-    <Solar/>
-    <div class="heading">
-     <small>CHAPTER　{{String(index+1).padStart(2,'0')}}</small>
-    <input v-model="current.title" aria-label="章节标题" placeholder="章节标题" maxlength="180">
+   <div class="leaf">
+    <div class="turn">
+     <button aria-label="上一章" :disabled="!prior" @click="prior&&choose(prior.id)"><ChevronLeft/></button>
+     <button @click="side='left'">{{index+1}} / {{book.chapters.length}}</button>
+     <button aria-label="下一章" :disabled="!following" @click="following&&choose(following.id)"><ChevronRight/></button>
     </div>
+    <button class="status" @click="open('章节状态')">{{status}}</button>
    </div>
-   <div class="pagebar">
-    <button aria-label="缩小字号" :disabled="size<=14" @click="size--">A−</button><button aria-label="放大字号" :disabled="size>=28" @click="size++">A+</button>
+   <div class="titleline">
+    <div class="ornament"><i/>✦<i/></div>
+    <input v-model="current.title" aria-label="章节标题" placeholder="章节标题" maxlength="180">
+   </div>
    <section v-if="prior" class="bridge">
     <button :aria-expanded="recap" @click="recap=!recap"><BookOpen/>上章回顾<span>{{prior.title}}</span><ChevronRight/></button>
     <div v-if="recap"><small>{{stale.has(prior.id)?'上章记忆待核对':book.notes['逐章记录@'+prior.id]||'上章末尾'}}</small><p>{{prior.content.slice(-600)}}</p></div>
    </section>
-    <div class="turn"><button aria-label="上一章" :disabled="!prior" @click="prior&&choose(prior.id)"><ChevronLeft/></button><span>{{index+1}} / {{book.chapters.length}}</span><button aria-label="下一章" :disabled="!following" @click="following&&choose(following.id)"><ChevronRight/></button></div>
-   </div>
    <section class="paper">
     <textarea ref="edit" :key="current.id" v-model="current.content" :style="{fontSize:size+'px'}" aria-label="章节正文" data-testid="manuscript-text" placeholder="写下这一章的第一句话…" @select="select" @mouseup="select" @keyup="select" @input="selection=undefined"></textarea>
     <div v-if="selection" role="toolbar" aria-label="选段工具" class="toolsbar" @mousedown.prevent>
      <button v-for="a in ['去痕','纠错','审稿','续写','扩写','润色','缩写']" :key="a" @click="run(a,a==='审稿'?'备忘录':'',true)">{{a}}</button>
     </div>
    </section>
-   </div>
-   <footer><button class="quota" aria-label="本章字数目标" @click="open('本章字数目标')"><small>{{count.toLocaleString()}} / {{goal}} 字</small></button><progress :max="goal" :value="count"></progress>
-    <button class="chain" :disabled="busy" @click="open('自动推演')"><Waypoints/>自动推演</button>
-    <button class="accent" :disabled="busy" @click="run('承接上文续写正文，不重复原文')"><Sparkles/>AI 续写</button>
+   <footer>
+    <button class="quota" aria-label="本章字数目标" @click="open('本章字数目标')">{{count.toLocaleString()}} / {{goal}} 字</button>
+    <progress :max="goal" :value="count"></progress>
+    <button :disabled="busy" @click="open('自动推演')"><Waypoints/>自动推演</button>
+    <button class="write" :disabled="busy" @click="run('承接上文续写正文，不重复原文')"><Sparkles/>AI 续写</button>
    </footer>
  </main>
- <aside class="inspector">
-  <nav><button v-for="s in ['AI 助手','章纲','审校','记忆']" :class="{on:inspector===s}" :key="s" @click="inspector=s">{{s}}</button><button class="compact" @click="side=''"><X/></button></nav>
+ <nav v-if="!quiet&&!side" class="dock" aria-label="创作工具">
+  <button aria-label="显示目录" @click="side=side==='left'?'':'left'"><ListTree/>目录</button>
+  <button @click="showInspector('章纲')"><NotebookPen/>章纲</button>
+  <button class="assistant" aria-label="打开助手" @click="showInspector('AI 助手')"><Sparkles/>{{busy?'生成中':draft?'查看候选':'AI 助手'}}</button>
+  <button @click="showInspector('审校')"><ScanText/>审校</button>
+  <button @click="showInspector('记忆')"><Brain/>记忆</button>
+  <button @click="open('创作工具')"><Grid2X2/>工具</button>
+ </nav>
+ <aside v-if="side==='right'" class="inspector">
+  <nav><button v-for="s in ['AI 助手','章纲','审校','记忆']" :class="{on:inspector===s}" :key="s" @click="inspector=s">{{s}}</button><button class="compact" aria-label="关闭助手" @click="side=''"><X/></button></nav>
   <template v-if="inspector==='AI 助手'">
    <div class="line">
     <OrbitSelect v-model="role" label="助手" :disabled="busy" :items="[...studio.agents.map(a=>({value:a.id,label:a.name})),{value:'group',label:'群聊 · 全部助手'}]"/>
@@ -495,15 +498,28 @@ const checks=computed(()=>{
     </article>
    </template>
   </section>
-    <button v-if="inspector==='章纲'" class="composeOutline" :disabled="busy" @click="run('按照章纲与上下文续写下一段正文')">按章纲续写</button>
-    <button v-if="inspector==='章纲'" :disabled="busy" class="composeOutline" @click="run('结合已有前文，按目标、阻碍、转折、结尾悬念构思章纲',outline)"><Sparkles/>生成章纲</button>
-  <div class="mind" :class="{short:inspector==='章纲'}">
-   <button @click="open('人物图谱')"><Network/>人物图谱 <ChevronRight/></button>
-   <Graph :notes="book.notes"/>
+  <div class="outline-actions" v-if="inspector==='章纲'">
+    <button class="composeOutline" :disabled="busy" @click="run('按照章纲与上下文续写下一段正文')">按章纲续写</button>
+    <button :disabled="busy" class="composeOutline" @click="run('结合已有前文，按目标、阻碍、转折、结尾悬念构思章纲',outline)"><Sparkles/>生成章纲</button>
+  </div>
+  <div class="mind">
+   <div class="line">
+    <button @click="open('人物图谱')"><Network/>人物图谱</button>
+    <button :aria-expanded="graphOpen" aria-label="切换图谱预览" @click="graphOpen=!graphOpen"><ChevronRight/></button>
+   </div>
+   <Graph v-if="graphOpen" :notes="book.notes"/>
   </div>
  </aside>
  <dialog :class="{compare:popup==='预览写入'||popup==='连载进度'}" ref="dialog" @close="popup=''">
   <div class="line"><strong>{{popup}}</strong><button aria-label="关闭" @click="dialog?.close()"><X/></button></div>
+  <div v-if="popup==='创作工具'" class="utilities">
+   <button @click="open('AI 上下文')"><Layers/>上下文</button>
+   <button aria-label="伏笔追踪" @click="open('伏笔追踪')"><Waypoints/>伏笔追踪 · {{threads.filter(t=>!t.startsWith('[已回收]')).length}}</button>
+   <button @click="open('人物图谱')"><Network/>人物图谱</button>
+   <button @click="open('连载进度')"><Orbit/>连载进度</button>
+   <button @click="search"><Search/>查找替换</button>
+   <button @click="open('纸张样式')"><Palette/>纸张样式</button>
+  </div>
   <form v-if="popup==='本章字数目标'" @submit.prevent="studio.goals[current.id]=goalInput;dialog?.close()">
    <label>本章计划字数<input v-model.number="goalInput" type="number" min="1" max="100000" required></label>
    <div class="line"><button type="button" @click="delete studio.goals[current.id];dialog?.close()">恢复默认 · {{defaultGoal}} 字</button><button class="accent">保存目标</button></div>
@@ -529,6 +545,7 @@ const checks=computed(()=>{
    </div>
   </section>
   <template v-if="popup==='纸张样式'">
+   <div class="line"><button :disabled="size<=14" @click="size--">A−</button>正文字号 {{size}}<button :disabled="size>=28" @click="size++">A+</button></div>
    <div class="swatches"><button v-for="name in themes" :key="name" :aria-pressed="theme===name" @click="theme=name"><span>文</span>{{name}}</button></div>
    <p>选择正文纸张颜色，偏好会保存在当前设备。</p>
   </template>
