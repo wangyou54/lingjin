@@ -57,6 +57,9 @@ export function sources(book:Book,active:Chapter,studio:Project){
  const notes=['大纲','卷纲','人物卡片','人物关系网','世界观','风格','伏笔'].map(label=>({label,optional:true,text:book.notes[label]?.slice(0,1000)}))
  return [
   {label:'作品',text:book.title+'\n'+(book.intro||'').slice(0,900)}, ...notes,...memory,
+  {label:'叙事视角',text:(book.notes['视角@'+active.id]||'').slice(0,80)},
+  {label:'本章目标',text:(book.notes['目标@'+active.id]||'').slice(0,400)},
+  {label:'章末悬念',text:(book.notes['悬念@'+active.id]||'').slice(0,400)},
   {label:'本章章纲',text:outline.slice(0,1500)},
   {label:'当前章节',text:active.title+'\n'+active.content.slice(-6500)}
  ].filter(row=>row.text?.trim()).map(row=>({optional:false,...row}))

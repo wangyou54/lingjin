@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,nextTick,onMounted,onBeforeUnmount,reactive,ref,watch} from 'vue'
-import {ArrowLeft,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
+import {ArrowLeft,ChevronLeft,Palette,BookOpen,Plus,Download,History,Maximize2,Minimize2,Search,Send,Sparkles,Network,Layers,PanelLeft,PanelRight,X,CloudCheck,FileText,Undo2,Archive,Waypoints,Check,ChevronRight} from 'lucide-vue-next'
 import {askAI,models,prefs,selected} from '../api'
 import {storageKey} from '../session'
 import {lengthOf,saveBook,uid} from '../library'
@@ -21,6 +21,13 @@ const id=ref(localStorage.getItem(key)||'')
 const current=computed(()=>book.chapters.find(c=>c.id===id.value)||book.chapters.at(-1)!)
 const index=computed(()=>book.chapters.indexOf(current.value))
 const outline=computed(()=>'章纲@'+current.value.id)
+const prior=computed(()=>book.chapters[index.value-1])
+const following=computed(()=>book.chapters[index.value+1])
+const recap=ref(false)
+const paperKey=storageKey('studio-paper')
+const themes=['星夜','松墨','暖纸']
+const theme=ref(localStorage.getItem(paperKey)||themes[0])
+watch(theme,value=>localStorage.setItem(paperKey,value))
 const summary=computed(()=>'逐章记录@'+current.value.id)
 const sizes=new WeakMap<object,ReturnType<typeof measure>>()
 function measure(c:Book['chapters'][number]){return computed(()=>lengthOf(c.content))}
@@ -121,6 +128,7 @@ function open(name:string){
  dialog.value?.showModal()
 }
 function choose(cid:string){
+ recap.value=false
  id.value=cid;localStorage.setItem(key,cid)
  side.value='';selection.value=undefined
  if(edit.value)edit.value.scrollTop=0
@@ -173,7 +181,17 @@ const input=ref(''),role=ref(studio.agents[0]!.id)
 const messages=computed(()=>studio.rooms[role.value]||[])
 const chats=computed(()=>models.value.filter(m=>m.kind==='chat').map(m=>({value:m.id,label:m.name,hint:m.channel})))
 const log=ref<HTMLDivElement>()
-const draft=ref<{at:string,source:string,text:string,start:number,end:number,target:string}>()
+type Draft={at:string,source:string,text:string,start:number,end:number,target:string,label:string}
+const candidates=ref<Draft[]>([])
+const draft=ref<Draft>()
+const review=ref('')
+function propose(option:Draft){
+ candidates.value.push(option)
+ draft.value=candidates.value.at(-1)
+}
+function resetDraft(){
+ candidates.value=[];draft.value=undefined;review.value=''
+}
 const phase=ref(''),stop=ref(false)
 async function pipeline(){
  if(busy.value)return
@@ -183,7 +201,7 @@ async function pipeline(){
  const room=role.value
  studio.rooms[room]??=[]
  const history=studio.rooms[room]
- busy.value=true;stop.value=false;draft.value=undefined
+ busy.value=true;stop.value=false;resetDraft()
  showInspector('AI 助手')
  const steps=[
   ['草拟','结合章纲续写一段完整正文，只返回新增文字，不重复原文。'],
@@ -198,7 +216,8 @@ async function pipeline(){
    if(disposed)return
    history.push({id:uid(),kind:'reply',chapterId:chapter.id,speaker:chapter.title+' · '+label,content:text})
    notes+='\n'+label+'：'+text
-   if(label!=='审校')draft.value={at:chapter.id,source,text,start:source.length,end:source.length,target:''}
+   if(label==='审校')review.value=text
+   else propose({at:chapter.id,source,text,start:source.length,end:source.length,target:'',label})
    await nextTick()
    if(log.value)log.value.scrollTop=log.value.scrollHeight
    if(stop.value||chapter.content!==source||chapter!==current.value)break
@@ -228,7 +247,7 @@ async function run(action:string,target='',range=false){
  const history=studio.rooms[room]
  const material=context(book,c,studio)
  const excerpt=sel?c.content.slice(sel.start,sel.end):''
- busy.value=true;showInspector('AI 助手');info.value='';input.value='';draft.value=undefined
+ busy.value=true;showInspector('AI 助手');info.value='';input.value='';resetDraft()
  history.push({id:uid(),kind:'ask',chapterId:c.id,speaker:'我',content:action})
  try{
   for(const agent of agents){
@@ -238,7 +257,7 @@ async function run(action:string,target='',range=false){
    const text=await askAI(prompt,agent.role)
    if(disposed)return
    history.push({id:uid(),kind:'reply',chapterId:c.id,speaker:agent.name,content:text})
-   draft.value={at:c.id,source,text,start,end,target}
+   propose({at:c.id,source,text,start,end,target,label:agent.name})
    await nextTick()
    if(log.value)log.value.scrollTop=log.value.scrollHeight
   }
@@ -252,7 +271,7 @@ function apply(){
  const result=src.slice(0,d.start)+(d.start===d.end&&d.start?'\n':'')+d.text+src.slice(d.end)
  if(d.target)book.notes[d.target]=result
  else{remember('AI 写入前 · '+current.value.title);current.value.content=result}
- draft.value=undefined;selection.value=undefined;side.value='';dialog.value?.close()
+ resetDraft();selection.value=undefined;side.value='';dialog.value?.close()
 }
 function locate(start:number,end:number){
  side.value=''
@@ -278,7 +297,7 @@ const checks=computed(()=>{
 })
 </script>
 <template>
-<div class="pilot" :class="{quiet,leftOpen:side==='left',rightOpen:side==='right'}">
+<div class="pilot" :data-theme="theme" :class="{quiet,leftOpen:side==='left',rightOpen:side==='right'}">
  <header>
   <button title="返回书架" @click="back"><ArrowLeft/></button>
   <img src="/logo.svg" width="30" alt="">
@@ -311,18 +330,25 @@ const checks=computed(()=>{
    <button @click="open('AI 上下文')"><Layers/>上下文</button>
    <button aria-label="伏笔追踪" @click="open('伏笔追踪')"><Waypoints/>伏笔</button>
    <button aria-label="查找替换" title="查找替换 Ctrl + F" @click="search"><Search/>查找</button>
+   <button class="palette" aria-label="纸张样式" title="纸张样式" @click="open('纸张样式')"><Palette/><span>纸张</span></button>
    <button class="compact end" aria-label="打开助手" @click="showInspector('AI 助手')"><PanelRight/></button>
   </nav>
    <div class="titleline">
+    <div class="dial" :style="{'--arc':Math.min(count/goal*360,360)+'deg'}" :title="'本章进度 '+Math.floor(count/goal*100)+'%'"><span>{{String(index+1).padStart(2,'0')}}</span></div>
     <input v-model="current.title" aria-label="章节标题" placeholder="章节标题" maxlength="180">
     <button :disabled="size<=14" @click="size--">A−</button><button :disabled="size>=28" @click="size++">A+</button>
    </div>
    <div class="steps">
-    <button @click="showInspector('章纲')">01　章纲</button><ChevronRight/>
-    <button @click="run('按照章纲与上下文续写下一段正文')">02　续写</button><ChevronRight/>
-    <button @click="showInspector('审校')">03　审校</button><ChevronRight/>
-    <button @click="showInspector('记忆')">04　记忆</button>
+    <button :class="{active:inspector==='章纲'}" @click="showInspector('章纲')">01　章纲</button><ChevronRight/>
+    <button :disabled="busy" @click="run('按照章纲与上下文续写下一段正文')">02　续写</button><ChevronRight/>
+    <button :class="{active:inspector==='审校'}" @click="showInspector('审校')">03　审校</button><ChevronRight/>
+    <button :class="{active:inspector==='记忆'}" @click="showInspector('记忆')">04　记忆</button>
+    <div class="turn"><button aria-label="上一章" :disabled="!prior" @click="prior&&choose(prior.id)"><ChevronLeft/></button><button aria-label="下一章" :disabled="!following" @click="following&&choose(following.id)"><ChevronRight/></button></div>
    </div>
+   <section v-if="prior" class="bridge">
+    <button :aria-expanded="recap" @click="recap=!recap"><BookOpen/>上章回顾<span>{{prior.title}}</span><ChevronRight/></button>
+    <div v-if="recap"><small>{{book.notes['逐章记录@'+prior.id]||'上章末尾'}}</small><p>{{prior.content.slice(-600)}}</p></div>
+   </section>
    <section class="paper">
     <textarea ref="edit" :key="current.id" v-model="current.content" :style="{fontSize:size+'px'}" aria-label="章节正文" data-testid="manuscript-text" placeholder="写下这一章的第一句话…" @select="select" @mouseup="select" @keyup="select" @input="selection=undefined"></textarea>
     <div v-if="selection" role="toolbar" aria-label="选段工具" class="toolsbar" @mousedown.prevent>
@@ -367,8 +393,13 @@ const checks=computed(()=>{
     <button @click="run('审读当前章节，列出问题和修改建议','备忘录')">AI 审稿</button>
    </template>
    <template v-else-if="inspector==='章纲'">
-    <b>{{current.title}}</b><textarea v-model="book.notes[outline]" placeholder="本章的冲突、选择与转折…"></textarea>
-    <button @click="run('结合已有前文，按目标、阻碍、转折、结尾悬念构思章纲',outline)">生成章纲</button>
+    <div class="brief">
+     <b>章节指引</b><small>随本章发送给 AI</small>
+     <label>叙事视角<input v-model="book.notes['视角@'+current.id]" maxlength="80" placeholder="如第三人称 · 跟随主角"></label>
+     <label>本章目标<input v-model="book.notes['目标@'+current.id]" maxlength="400" placeholder="本章结束时，什么发生了改变？"></label>
+     <label>章纲<textarea v-model="book.notes[outline]" placeholder="本章的冲突、选择与转折…"></textarea></label>
+     <label>章末悬念<input v-model="book.notes['悬念@'+current.id]" maxlength="400" placeholder="留给读者的最后一个疑问"></label>
+    </div>
    </template>
    <template v-else>
     <p>记录本章变化，供后续章节引用。</p>
@@ -383,13 +414,18 @@ const checks=computed(()=>{
     </article>
    </template>
   </section>
-  <div class="mind">
+    <button v-if="inspector==='章纲'" :disabled="busy" class="composeOutline" @click="run('结合已有前文，按目标、阻碍、转折、结尾悬念构思章纲',outline)"><Sparkles/>生成章纲</button>
+  <div class="mind" :class="{short:inspector==='章纲'}">
    <button @click="open('人物图谱')"><Network/>人物图谱 <ChevronRight/></button>
    <Graph :notes="book.notes"/>
   </div>
  </aside>
- <dialog ref="dialog" @close="popup=''">
+ <dialog :class="{compare:popup==='预览写入'}" ref="dialog" @close="popup=''">
   <div class="line"><strong>{{popup}}</strong><button aria-label="关闭" @click="dialog?.close()"><X/></button></div>
+  <template v-if="popup==='纸张样式'">
+   <div class="swatches"><button v-for="name in themes" :key="name" :aria-pressed="theme===name" @click="theme=name"><span>文</span>{{name}}</button></div>
+   <p>选择正文纸张颜色，偏好会保存在当前设备。</p>
+  </template>
   <template v-if="popup==='章节管理'">
    <h3>{{current.title}}</h3>
    <div class="tabs"><button @click="move(-1)">上移</button><button @click="move(1)">下移</button><button :disabled="book.chapters.length<2" @click="archive">归档本章</button></div>
@@ -442,8 +478,14 @@ const checks=computed(()=>{
    <button v-for="v in studio.editions" :key="v.id" @click="version=v">{{v.title}} · {{new Date(v.at).toLocaleString()}}</button>
   </div>
   <template v-if="popup==='预览写入'&&draft">
-   <p v-if="draft.start!==draft.end">{{draft.source.slice(draft.start,draft.end)}}</p>
-   <textarea v-model="draft.text"></textarea>
+   <div v-if="candidates.length>1" class="tabs"><button v-for="(option,i) in candidates" :key="i" :class="{on:draft===option}" @click="draft=option">{{option.label}}</button></div>
+   <details v-if="review"><summary>查看审校意见</summary><p>{{review}}</p></details>
+   <div class="versions">
+    <section><b>{{draft.start===draft.end?'衔接前文':'原始选段'}}</b>
+     <p>{{draft.source.slice(draft.start===draft.end?Math.max(0,draft.start-500):draft.start,draft.end)||'从空白开始'}}</p>
+    </section>
+    <label><b>候选稿 · {{lengthOf(draft.text)}} 字</b><textarea v-model="draft.text" aria-label="候选稿"></textarea></label>
+   </div>
    <button class="accent" :disabled="!draft.text.trim()||busy" @click="apply">{{draft.target?'追加至'+draft.target.split('@')[0]:draft.start===draft.end?'插入正文':'替换选段'}}</button>
   </template>
  </dialog>

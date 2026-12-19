@@ -109,3 +109,68 @@
 @media(max-width:360px){.pilot main nav button{padding:4px;font-size:12px}}
 .pilot button.issue{display:block;white-space:normal;overflow-wrap:anywhere;text-align:left;margin:10px 0;background:#202b40;width:100%}
 .pilot .issue b{display:block;margin-bottom:5px}
+
+/* Manuscript and chapter navigation */
+.pilot{--pane:#131c2d;--rule:#28354b;--bg:#0d1422;--tint:#b6afff;--teal:#80dfcb}
+.pilot main{background:radial-gradient(ellipse at 23% 0%,#26335375,transparent 55%),#0e1523}
+.pilot header{background:linear-gradient(112deg,#1e2541,#162339 58%,#16283b)}
+.pilot main nav{padding:0 4%;gap:5px}
+.pilot main nav .palette{margin-left:auto}
+.pilot .titleline{gap:12px;margin:clamp(14px,2.5vh,30px) 4% 8px}
+.pilot .dial{width:44px;aspect-ratio:1;flex:none;border-radius:50%;background:conic-gradient(var(--teal) var(--arc),#35435e 0);padding:3px}
+.pilot .dial span{display:grid;place-items:center;background:#172238;color:var(--teal);height:100%;border-radius:50%;font:bold 15px Georgia}
+.pilot .steps{margin:0 4% 10px}
+.pilot .steps button.active,.pilot .steps button:hover{background:#343657;color:#cdc8ff}
+.pilot .turn{display:flex;margin-left:auto}
+.pilot .turn button:disabled{opacity:.3}
+.pilot .bridge{margin:0 4% 9px;border:1px solid #314256;border-radius:9px;background:linear-gradient(100deg,#1a303d,#182338);overflow:auto;max-height:25vh}
+.pilot .bridge button{width:100%;justify-content:flex-start;color:var(--teal);padding:8px 15px;font-size:12px}
+.pilot .bridge span{color:#afc3d5;overflow:hidden;text-overflow:ellipsis}
+.pilot .bridge button svg:last-child{margin-left:auto}
+.pilot .bridge button[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+.pilot .bridge div{padding:8px 16px;overflow-wrap:anywhere}
+.pilot .bridge p{color:#d1daeb}
+.pilot .paper{background:linear-gradient(140deg,#202b40,#192337);border-radius:14px}
+.pilot .paper textarea{line-height:2;letter-spacing:.035em}
+.pilot .catalog .create,.pilot button.accent{background:linear-gradient(110deg,#6957d5,#7964d7);color:#fff;box-shadow:0 4px 18px #6f54db1c}
+.pilot .tree .on{background:linear-gradient(90deg,#37395e,#242f48)}
+.pilot .tree button{margin-bottom:3px}
+.pilot .brief label{display:block;font-size:12px;color:#b1c2d8;margin-top:12px}
+.pilot .brief input,.pilot .brief textarea{border:1px solid #31415b;border-radius:8px;padding:9px 12px;display:block;color:#e1e8f6;background:#0f1929;font-size:13px;margin:5px 0}
+.pilot .brief textarea{height:16vh}
+.pilot .brief small{float:right;font-size:11px}
+.pilot .brief :focus{border-color:var(--tint)}
+.pilot .composeOutline{margin-top:12px;background:#292e50;color:#c2baff;width:100%}
+.pilot .swatches,.pilot .versions{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pilot .swatches button{flex-direction:column;border:1px solid var(--rule);padding:10px}
+.pilot .swatches button[aria-pressed=true]{border-color:var(--teal)}
+.pilot .swatches span{display:block;width:100%;padding:16px 0;background:#212e44;border-radius:5px;font:24px serif}
+.pilot[data-theme="松墨"] .paper,.pilot .swatches button:nth-child(2) span{background:#172e30;color:#cdeae1}
+.pilot[data-theme="暖纸"] .paper,.pilot .swatches button:nth-child(3) span{background:#f3ebdc;color:#483d32}
+.pilot[data-theme="暖纸"] .paper textarea{color:#413529;caret-color:#33251c;color-scheme:light}
+.pilot[data-theme="暖纸"] .paper textarea::placeholder{color:#806f5b}
+.pilot dialog.compare{width:min(94vw,940px)}
+.pilot .versions{grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0}
+.pilot .versions b,.pilot .compare summary{color:var(--teal)}
+.pilot .compare summary{cursor:pointer}
+.pilot .versions p,.pilot .versions textarea{font:15px/1.9 system-ui;height:38vh;overflow:auto;background:#101929;padding:14px;border-radius:9px;margin:8px 0 0}
+.pilot .versions p{color:#b4c2d8}
+.pilot .compare .accent{margin-left:auto}
+@media(max-width:600px){
+ .pilot main nav{gap:1px;padding:0 4px}
+ .pilot main nav button{font-size:12px;padding:5px}
+ .pilot .titleline{gap:6px;margin:10px 4% 6px}
+ .pilot .dial{width:32px;padding:2px}
+ .pilot .dial span{font-size:12px}
+ .pilot .turn{display:none}
+ .pilot .versions{grid-template-columns:1fr}
+ .pilot .versions p{height:auto;max-height:16vh}
+ .pilot .versions textarea{height:25vh}
+ .pilot .bridge button{padding:6px 10px}
+}
+@media(max-height:550px){.pilot .bridge{max-height:14vh}.pilot .steps{display:none}}
+.pilot .mind.short .network svg{max-height:17vh}
+.pilot .brief label{margin-top:9px}
+.pilot .brief textarea{height:14vh}
+.pilot .composeOutline{margin-top:5px;flex-shrink:0}
+@media(max-width:1030px){.pilot .steps button.active{background:transparent;color:#acb9d6}}
