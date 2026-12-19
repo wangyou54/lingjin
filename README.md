@@ -1,11 +1,11 @@
 # 星轨写作 · 网页版
 
-一个支持多人注册的 AI 小说创作网站。Vue 3、TypeScript 和 Vite 构建用户端与管理后台，Node.js 提供 API、邮件验证码和网页，SQLite 保存账户、作品、公告与积分记录。本仓库只包含网页版：用户端、管理后台与服务端。
+一个支持多人注册的 AI 小说创作网站。Vue 3、TypeScript 和 Vite 构建用户端与管理后台，Node.js 提供 API、邮件验证码和网页，SQLite 保存账户、作品、公告与积分记录。本仓库只包含网页版：用户端、管理后台与服务端。访客打开网站先看到首页（场景轮播、创作工具与使用指南），点「登录」「免费注册」时弹出登录/注册窗口，点「开始创作」会先完成登录再直接新建作品或进入对应创作工具；退出后回到访客首页，受保护地址仍可在登录后继续访问。
 
 ## 使用
 
 1. 管理端入口为网站根地址加 `/#/admin`，管理员凭据与作者登录凭据分开保管。
-2. 使用邮箱验证码创建账号，之后使用邮箱和密码登录。系统记录注册与最近一次登录 IP，从新地点登录时须再次通过邮箱验证码验证。老账号绑定邮箱后同样仅支持邮箱登录。登录后从空书架开始创作，也可以导入 TXT、Markdown、DOCX 或完整 JSON 备份。
+2. 从首页「登录」「免费注册」或「开始创作」进入邮箱登录/注册弹窗，也可直接访问 `#/login`、`#/register`。使用邮箱验证码创建账号，之后使用邮箱和密码登录。系统记录注册与最近一次登录 IP，从新地点登录时须再次通过邮箱验证码验证。老账号绑定邮箱后同样仅支持邮箱登录。登录后从空书架开始创作，也可以导入 TXT、Markdown、DOCX 或完整 JSON 备份。
 3. 在作品总览查看目录和最近编辑的章节。情节编排支持情节卡、总纲、卷纲、章纲和伏笔追踪。设定集支持角色关系与地图。
 4. 在章节正文选中文字后调用写作工具。助手写入前保留旧稿，版本记录最多保留 30 条，长文还受字数限制。重要稿件请定期导出完整备份。
 5. 个人中心可查看登录邮箱、绑定邮箱、查看 IP 与近期登录记录、修改密码和退出其他设备。文风、作品和对话与账号关联。
@@ -48,6 +48,6 @@ npm start
 ```
 
 - `npm test` 验证后端功能。
-- `npm run smoke` 与 `node scripts/imports-smoke.mjs` 使用独立的测试数据库和 Chrome；邮箱验证码由测试发件器截获，不会发送真实邮件。供应商测试使用受控测试接口，不验证商用渠道额度。`npm run smoke` 包含管理后台新功能（`scripts/admin-features-smoke.mjs`：邮箱发信、公告、更新推送、用户管理）与写作端公告中心/更新提示（`scripts/writer-notify-smoke.mjs`）的真实后端端到端检查，二者均使用临时数据目录、随机端口并拦断外部网络，需先执行 `npm run build`。
+- `npm run smoke` 与 `node scripts/imports-smoke.mjs` 使用独立的测试数据库和 Chrome；邮箱验证码由测试发件器截获，不会发送真实邮件。供应商测试使用受控测试接口，不验证商用渠道额度。`npm run smoke` 包含访客首页与登录/注册弹窗流程（`scripts/landing-smoke.mjs`，含手机视口）、管理后台新功能（`scripts/admin-features-smoke.mjs`：邮箱发信、公告、更新推送、用户管理）与写作端公告中心/更新提示（`scripts/writer-notify-smoke.mjs`）的真实后端端到端检查，均使用临时数据目录、随机端口，需先执行 `npm run build`。
 
-[登录页](docs/login.png) · [作品总览](docs/atelier.png) · [情节编排](docs/story.png) · [章节正文](docs/manuscript.png) · [设定集](docs/codex.png)
+[访客首页](docs/landing.png) · [手机登录/注册](docs/landing-mobile-auth.png) · [作品总览](docs/atelier.png) · [情节编排](docs/story.png) · [章节正文](docs/manuscript.png) · [设定集](docs/codex.png)

@@ -15,6 +15,7 @@ const NewBook=defineAsyncComponent(()=>import('./NewBook.vue'))
 const Styles=defineAsyncComponent(()=>import('./Styles.vue'))
 const Ranking=defineAsyncComponent(()=>import('./Ranking.vue'))
 const SettingsPage=defineAsyncComponent(()=>import('./SettingsPage.vue'))
+const props=defineProps<{start?:string}>()
 
 const nav=[['home','首页',House],['shelf','我的书架',LibraryBig],['styles','文风广场',Feather],['rank','AI 扫榜',ChartNoAxesCombined]] as const
 const route=ref(location.hash)
@@ -46,11 +47,21 @@ function openNew(kind='manual',text='',voice='',editing?:Book){
  popover.value=''
  modal.value=kind;idea.value=text;style.value=voice;edit.value=editing
 }
+function applyStart(action:string){
+ if(action==='manual'||action==='auto'||action==='import'){openNew(action);return}
+ if(action==='atelier'||action==='codex'){
+  const book=books.value[0]
+  if(book)openBook(book,action==='codex'?'codex':'overview')
+  else{openNew();if(action==='codex')notify('先创建一本作品，再使用世界构建')}
+ }
+}
 function fail(e:Error){error.value=e.message}
+let startHandled=false
 async function refresh(){
- try{await Promise.all([syncAccount(),loadBooks()]);serverDown.value=false;error.value=''}
- catch(e){serverDown.value=true;fail(e as Error)}
- ready.value=true
+  try{await Promise.all([syncAccount(),loadBooks()]);serverDown.value=false;error.value=''}
+  catch(e){serverDown.value=true;fail(e as Error)}
+  ready.value=true
+  if(props.start&&!startHandled&&!serverDown.value){startHandled=true;applyStart(props.start)}
 }
 async function confirmDelete(){
  if(!remove.value)return

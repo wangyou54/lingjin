@@ -18,35 +18,44 @@ p.setDefaultTimeout(10000)
 const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 const click=async name=>p.getByRole('button',{name,exact:true}).first().click()
+const sessionClick=async name=>p.locator('.session').getByRole('button',{name,exact:true}).click()
+async function openLogin(){
+ await p.locator('.landing').waitFor()
+ await p.getByRole('button',{name:'登录',exact:true}).click()
+ await p.getByPlaceholder('邮箱',{exact:true}).waitFor()
+}
 const latestCode=email=>{
  const message=[...mail.messages].reverse().find(m=>m.to===email)
  return message?.text.match(/邮箱验证码为：(\d{6})/)?.[1]
 }
 async function account(username,register=true){
  const email=username==='测试写手甲'?'alice@example.org':'bob@example.org'
- if(register)await click('注册新账号')
+ if(register)await sessionClick('注册新账号')
  if(register)await p.getByPlaceholder('用户名').fill(username)
  await p.getByPlaceholder('邮箱',{exact:true}).fill(email)
  if(register){
-  await click('发送验证码')
+  await sessionClick('发送验证码')
   await p.getByText(/验证码已发送至/).waitFor()
   await p.getByPlaceholder('邮箱验证码').fill(latestCode(email))
  }
  await p.locator('input[type=password]').first().fill(adminPassword)
  if(register)await p.getByPlaceholder('再次输入密码').fill(adminPassword)
- await click(register?'注册并登录':'登录')
- await p.getByText('开始创作',{exact:true}).waitFor()
+ await sessionClick(register?'注册并登录':'登录')
+ await p.locator('.shell .hero').waitFor()
  assert.equal(await p.locator('article.book').count(),0)
 }
 async function logout(){
  await p.locator('.avatar-menu').click()
  await click('退出登录')
- await p.getByPlaceholder('邮箱',{exact:true}).waitFor()
+ await openLogin()
 }
 try{
  const res=await fetch(url+'/api/admin/codes',{method:'POST',headers:{authorization:'Bearer '+adminPassword,'content-type':'application/json'},body:JSON.stringify({count:1,points:567,days:30})})
  const {codes}=await res.json()
  await p.goto(url)
+ await p.locator('.landing').waitFor()
+ assert.equal(await p.getByPlaceholder('邮箱',{exact:true}).count(),0)
+ await openLogin()
  await account('测试写手甲')
  await p.locator('.vip').click()
  await p.getByLabel('兑换码',{exact:true}).fill(codes[0])
@@ -72,10 +81,10 @@ try{
  db.close()
  await p.getByPlaceholder('邮箱',{exact:true}).fill('alice@example.org')
  await p.locator('input[type=password]').first().fill(adminPassword)
- await click('登录')
+ await sessionClick('登录')
  await p.getByText(/检测到您的账号在异地登录/).waitFor()
  await p.getByPlaceholder('邮箱验证码').fill(latestCode('alice@example.org'))
- await click('验证并登录')
+ await sessionClick('验证并登录')
  await p.getByText('开始创作',{exact:true}).waitFor()
  assert.deepEqual(errors,[])
  console.log('✓ 邮箱验证码注册、邮箱登录退出、兑换码核销、积分隔离、账户恢复和异地登录邮箱验证界面')

@@ -1,19 +1,28 @@
 <script setup lang="ts">
 import {computed,defineAsyncComponent,onMounted,onUnmounted,ref,watch} from 'vue'
-import {ArrowRight,Eye,EyeOff,ArrowLeft,UserRound,LockKeyhole,Mail,KeyRound,ShieldCheck} from 'lucide-vue-next'
+import {ArrowRight,Eye,EyeOff,ArrowLeft,UserRound,LockKeyhole,Mail,KeyRound,ShieldCheck,X} from 'lucide-vue-next'
 import {auth,identity} from './session'
+import Landing from './Landing.vue'
 const App=defineAsyncComponent(()=>import('./App.vue'))
 const Admin=defineAsyncComponent(()=>import('./admin/Admin.vue'))
 const admin=ref(location.hash==='#/admin'),ready=ref(false),expired=ref(false)
 type Mode='login'|'register'|'verify'
 type LoginResult={verificationRequired?:boolean,challengeId?:string,maskedEmail?:string,expiresIn?:number,cooldown?:number}
+const ROUTE_DESTS=new Set(['shelf','styles','rank','member'])
+const ACTION_DESTS=new Set(['manual','auto','import','atelier','codex'])
+const APP_ROUTES=new Set(['shelf','styles','rank','member','profile','settings','atelier','write','create'])
 const mode=ref<Mode>('login'),legacyLogin=ref(false)
 const name=ref(''),email=ref(''),code=ref(''),password=ref(''),repeat=ref('')
 const error=ref(''),notice=ref(''),busy=ref(false),sending=ref(false)
 const reveal=ref(false),cooldown=ref(0),sentTo=ref('')
 const challengeId=ref(''),maskedEmail=ref('')
+const authOpen=ref(false),pending=ref(''),start=ref('')
 let timer:number|undefined
 const authenticated=computed(()=>ready.value&&(!identity.required||!!identity.username))
+const loading=computed(()=>!ready.value&&!authenticated.value)
+const showSession=computed(()=>loading.value||expired.value||(authOpen.value&&!admin.value))
+function baseUrl(){return location.pathname+location.search}
+function hashPath(){return location.hash.replace(/^#\/?/,'').split(/[?/]/)[0]||''}
 function stopTimer(){if(timer!==undefined){window.clearInterval(timer);timer=undefined}}
 function startCooldown(seconds:number){
  stopTimer();cooldown.value=Math.max(0,Math.ceil(seconds||0))
@@ -21,10 +30,50 @@ function startCooldown(seconds:number){
  timer=window.setInterval(()=>{cooldown.value=Math.max(0,cooldown.value-1);if(!cooldown.value)stopTimer()},1000)
 }
 function clearMessages(){error.value='';notice.value=''}
+function resetAuthFields(){code.value='';password.value='';repeat.value='';reveal.value=false;challengeId.value='';maskedEmail.value=''}
+function openAuth(register:boolean,where=''){
+ if(expired.value||busy.value||!ready.value)return
+ pending.value=where
+ mode.value=register?'register':'login';legacyLogin.value=false
+ stopTimer();cooldown.value=0;sentTo.value='';resetAuthFields();clearMessages()
+ authOpen.value=true
+}
+function closeAuth(){
+ if(expired.value||busy.value)return
+ const p=hashPath()
+ if(p==='login'||p==='register'||p==='welcome'||APP_ROUTES.has(p))history.replaceState(null,'',baseUrl())
+ pending.value='';authOpen.value=false;clearMessages();backToLogin()
+}
+function syncRoute(){
+ admin.value=location.hash==='#/admin'
+ if(authenticated.value||admin.value||expired.value||!ready.value)return
+ const p=hashPath()
+ if(p==='login'||p==='register'){
+  pending.value='';mode.value=p;legacyLogin.value=false;clearMessages();authOpen.value=true
+ }else if(APP_ROUTES.has(p)){
+  pending.value='';mode.value='login';legacyLogin.value=false;clearMessages();authOpen.value=true
+ }else if(authOpen.value){
+  pending.value='';authOpen.value=false;clearMessages()
+ }
+}
 function finish(){
+ const wasExpired=expired.value,next=pending.value
+ pending.value=''
  password.value=repeat.value=code.value='';reveal.value=false;stopTimer();cooldown.value=0;sentTo.value=''
  mode.value='login';challengeId.value='';maskedEmail.value='';clearMessages()
- if(expired.value){expired.value=false;window.dispatchEvent(new Event('xinggui-resume'))}
+ authOpen.value=false
+ if(wasExpired){expired.value=false;window.dispatchEvent(new Event('xinggui-resume'));return}
+ const base=baseUrl(),p=hashPath()
+ let nextStart=''
+ if(ROUTE_DESTS.has(next)){
+  history.replaceState(null,'',base+'#/'+next)
+ }else if(ACTION_DESTS.has(next)){
+  nextStart=next
+  if(p==='login'||p==='register'||p==='welcome')history.replaceState(null,'',base)
+ }else if(p==='login'||p==='register'||p==='welcome'||p===''||!APP_ROUTES.has(p)){
+  history.replaceState(null,'',base)
+ }
+ start.value=nextStart
 }
 function backToLogin(){
  stopTimer();cooldown.value=0;mode.value='login';legacyLogin.value=false;code.value='';password.value='';reveal.value=false
@@ -63,7 +112,15 @@ async function resend(){
 }
 async function boot(){
  error.value=''
- try{await auth();ready.value=true}
+ try{
+  await auth();ready.value=true
+  if(authenticated.value){
+   const p=hashPath()
+   if(p==='login'||p==='register'||p==='welcome')history.replaceState(null,'',baseUrl())
+   return
+  }
+  syncRoute()
+ }
  catch{error.value='连接失败，请检查网络后重试。'}
 }
 async function enter(){
@@ -106,9 +163,9 @@ watch(email,value=>{
  }
 })
 onMounted(()=>{
- window.addEventListener('hashchange',()=>admin.value=location.hash==='#/admin')
+ window.addEventListener('hashchange',syncRoute)
  window.addEventListener('xinggui-expired',()=>{
-  stopTimer();cooldown.value=0;sentTo.value='';mode.value='login';expired.value=true
+  stopTimer();cooldown.value=0;sentTo.value='';mode.value='login';expired.value=true;authOpen.value=false;pending.value=''
   email.value=identity.email||'';name.value=identity.username||'';legacyLogin.value=!identity.email
   password.value=repeat.value=code.value='';reveal.value=false;challengeId.value='';maskedEmail.value=''
   error.value='登录已过期，请重新登录以继续保存。';notice.value=''
@@ -118,10 +175,12 @@ onMounted(()=>{
 onUnmounted(stopTimer)
 </script>
 <template>
- <App v-if="authenticated"/>
+ <App v-if="authenticated" :start="start"/>
  <Admin v-else-if="admin&&ready"/>
- <div class="session" v-if="(!authenticated&&(!admin||!ready))||expired">
-  <div v-if="!ready" class="offline"><img src="/logo.svg" width="62" alt=""><p v-if="error">{{error}}</p><button v-if="error" class="btn" @click="boot">重试</button></div>
+ <Landing v-else-if="ready" @enter="(where:string)=>openAuth(false,where)" @auth="(register?:boolean)=>openAuth(!!register)"/>
+ <div class="session" v-if="showSession" @click.self="closeAuth">
+  <button v-if="ready&&!expired&&!busy" class="auth-close" type="button" aria-label="关闭登录注册" @click="closeAuth"><X :size="20"/></button>
+  <div v-if="loading" class="offline"><img src="/logo.svg" width="62" alt=""><p v-if="error">{{error}}</p><button v-if="error" class="btn" @click="boot">重试</button></div>
   <form v-else class="panel" @submit.prevent="enter">
    <h1><img src="/logo.svg" width="45" alt="">星轨写作</h1>
    <h2>{{mode==='register'?'创建账号':mode==='verify'?'邮箱安全验证':'登录创作空间'}}</h2>
@@ -160,7 +219,9 @@ onUnmounted(stopTimer)
  </div>
 </template>
 <style scoped>
-.session{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;overflow:auto;padding:18px;background:linear-gradient(#05082136,#0407167a),url(/night.png) center / cover}
+.session{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;overflow:auto;padding:18px;background:#03081bc4;backdrop-filter:blur(10px)}
+.auth-close{position:fixed;top:18px;right:18px;z-index:1;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#13203c;border:1px solid #c3d6ff33;color:#dfe7fa}
+.auth-close:hover{color:#ffe2b2;border-color:#ecc88c99}
 .offline,form{display:flex;flex-direction:column;gap:18px;align-items:center}
 form{width:min(420px,94vw);padding:36px 32px;box-shadow:0 25px 100px #01031b80;background:linear-gradient(125deg,#192040de,#0c132bda);backdrop-filter:blur(20px)}
 label{position:relative}.eye{position:absolute;right:9px;top:5px;width:34px;height:34px}.eye svg{position:static;width:17px}.field{padding-right:45px}.row{justify-content:center}small{line-height:1.8}

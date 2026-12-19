@@ -14,7 +14,7 @@
     "check": "vue-tsc --noEmit",
     "start": "node server/index.mjs",
     "test": "node --test",
-    "smoke": "node scripts/smoke.mjs && node scripts/accounts-smoke.mjs && node scripts/atelier-smoke.mjs && node scripts/operations-smoke.mjs && node scripts/admin-features-smoke.mjs && node scripts/writer-notify-smoke.mjs"
+    "smoke": "node scripts/landing-smoke.mjs && node scripts/smoke.mjs && node scripts/accounts-smoke.mjs && node scripts/atelier-smoke.mjs && node scripts/operations-smoke.mjs && node scripts/admin-features-smoke.mjs && node scripts/writer-notify-smoke.mjs"
   },
   "dependencies": {
     "cheerio": "1.2.0",
