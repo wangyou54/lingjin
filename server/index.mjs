@@ -1,18 +1,29 @@
-import { smtp, RegistrationMail } from './mail.mjs'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
-import { open, readFile } from 'node:fs/promises'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { pipeline } from 'node:stream/promises'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ApiError, ensure, integer, localSecret } from './core.mjs'
 import { Auth } from './auth.mjs'
+import { QQ_SMTP, createMailRouter } from './mailer.mjs'
 import { chat, discover, image } from './provider.mjs'
-import { Desktop } from './desktop.mjs'
 import { Store } from './store.mjs'
 
 const jsonType = 'application/json; charset=utf-8'
+const currentVersion = (() => {
+  try {
+    const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+    return typeof version === 'string' && version ? version : '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+})()
+const mailUnavailable = () => ({
+  configured: false, enabled: false, user: '', from: '', hasPass: false, updatedAt: null, envConfigured: false,
+  effective: { source: 'none', mode: 'none', host: '', port: null, secure: false, user: '', from: '' },
+  preset: { host: QQ_SMTP.host, port: QQ_SMTP.port, secure: QQ_SMTP.secure }
+})
 const mime = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -51,22 +62,19 @@ async function readJson(req, maxMiB = 2) {
   return body
 }
 
-async function api(req, res, url, auth, adminHash) {
+async function api(req, res, url, auth, adminHash, mail) {
   const route = `${req.method} ${url.pathname}`
-  if (route === 'GET /api/desktop/releases') return auth.desktop.list()
   if (route === 'GET /api/health') return { ok: true }
+  if (route === 'GET /api/update') return { currentVersion, latest: auth.store.latestRelease() }
   if (route === 'GET /api/session') return auth.describe(auth.session(req))
-  if (route === 'POST /api/auth/code') {
-    ensure(auth.mail, '未启用邮箱验证', 404)
-    const { email } = await readJson(req, 0.01)
-    auth.limit('mail:' + auth.address(req), 3)
-    auth.limit('mail-global', 30)
-    return auth.mail.issue(email)
-  }
   if (route === 'POST /api/auth/logout') return auth.logout(req, res)
-  if (route === 'POST /api/auth/register' || route === 'POST /api/auth/login') {
-    return auth.authorize(req, res, await readJson(req, 0.01), route.endsWith('/register'))
-  }
+  if (route === 'POST /api/auth/reset-code') return auth.requestReset(req, await readJson(req, 0.01))
+  if (route === 'POST /api/auth/reset-password') return auth.resetPassword(req, await readJson(req, 0.01))
+  if (route === 'POST /api/auth/email-code') return auth.requestRegisterCode(req, await readJson(req, 0.01))
+  if (route === 'POST /api/auth/register') return auth.register(req, res, await readJson(req, 0.01))
+  if (route === 'POST /api/auth/login') return auth.login(req, res, await readJson(req, 0.01))
+  if (route === 'POST /api/auth/login/verify') return auth.verifyLogin(req, res, await readJson(req, 0.01))
+  if (route === 'POST /api/auth/login/resend') return auth.resendLoginCode(req, await readJson(req, 0.01))
   const admin = url.pathname.startsWith('/api/admin/')
   if (admin) {
     const supplied = digest(req.headers.authorization ?? '')
@@ -96,16 +104,12 @@ async function api(req, res, url, auth, adminHash) {
   if(!admin && ['POST /api/redeem','POST /api/image','POST /api/chat'].includes(route))
     auth.limit(route+':'+store.userId,route.endsWith('redeem')?10:30)
   switch (route) {
-    case 'POST /api/desktop/seen': {
-      auth.limit('desktop:'+store.userId,20)
-      return auth.desktop.seen(store,(await readJson(req,0.01)).version)
-    }
-    case 'GET /api/admin/desktop': return auth.desktop.dashboard()
-    case 'POST /api/admin/desktop': return auth.desktop.manage(await readJson(req,0.05),auth.address(req))
     case 'GET /api/security': {
-      const events=store.events().filter(e=>['注册','登录成功','登录失败','退出登录','修改密码','退出其他设备'].includes(e.action))
+      const events=store.events().filter(e=>['注册','登录成功','登录失败','退出登录','修改密码','邮箱重置密码','退出其他设备','登录需邮箱验证','登录验证失败','绑定邮箱','邮箱验证失败'].includes(e.action))
       return {events,ip:auth.address(req)}
     }
+    case 'POST /api/auth/email/bind-code': return auth.requestBindCode(req, store, await readJson(req, 0.01))
+    case 'POST /api/auth/email/bind': return auth.bindEmail(req, store, await readJson(req, 0.01))
     case 'POST /api/auth/password': return auth.changePassword(req,store,await readJson(req,0.01),res)
     case 'POST /api/auth/revoke': return auth.revokeOthers(req,store)
     case 'GET /api/styles': return store.styles()
@@ -138,15 +142,56 @@ async function api(req, res, url, auth, adminHash) {
       return getDetail(url.searchParams.get('platform'), url.searchParams.get('index'))
     }
     case 'GET /api/books': return store.books()
+    case 'GET /api/announcements': return {
+      announcements: store.announcements().map(({ id, title, body, type, pinned, createdAt, updatedAt }) =>
+        ({ id, title, body, type, pinned, createdAt, updatedAt }))
+    }
     case 'GET /api/admin/users': return { users: auth.required ? store.users() : [] }
+    case 'POST /api/admin/users/create': {
+      ensure(auth.required, '未启用账户服务', 400)
+      return { ok: true, user: await auth.adminCreateUser(await readJson(req, 0.01), auth.address(req)) }
+    }
     case 'GET /api/admin/events': {
       const id=url.searchParams.get('userId')
       return {events:id===null?store.events(true):store.forUser(Number(id)).events()}
     }
     case 'POST /api/admin/users/manage': {
-      const input=await readJson(req,0.01)
-      store.forUser(input.userId).manage(input,auth.address(req))
+      ensure(auth.required, '未启用账户服务', 400)
+      await auth.adminManageUser(await readJson(req, 0.01), auth.address(req))
       break
+    }
+    case 'GET /api/admin/mail': return mail ? mail.describe() : mailUnavailable()
+    case 'PUT /api/admin/mail': {
+      ensure(auth.required && mail, '未启用账户服务，无法配置邮箱发信', 400)
+      const state = mail.save(await readJson(req, 0.01))
+      store.event('保存邮箱发信', auth.address(req), (state.enabled ? '启用 · ' : '停用 · ') + state.user, null)
+      return state
+    }
+    case 'DELETE /api/admin/mail': {
+      ensure(auth.required && mail, '未启用账户服务，无法配置邮箱发信', 400)
+      const state = mail.remove()
+      store.event('移除邮箱发信', auth.address(req), '', null)
+      return state
+    }
+    case 'POST /api/admin/mail/test': {
+      ensure(auth.required && mail, '未启用账户服务，无法配置邮箱发信', 400)
+      auth.limit('mail-test:' + auth.address(req), 10, '测试邮件发送过于频繁，请稍后再试')
+      return mail.sendTest(await readJson(req, 0.01))
+    }
+    case 'GET /api/admin/announcements': return { announcements: store.announcements(true) }
+    case 'POST /api/admin/announcements/save': {
+      const input = await readJson(req, 0.05)
+      const { id } = store.saveAnnouncement(input)
+      store.event(input.id != null ? '编辑公告' : '发布公告', auth.address(req), String(input.title ?? '').trim().slice(0, 80), null)
+      return { ok: true, id }
+    }
+    case 'GET /api/admin/updates': return { currentVersion, updates: store.releases() }
+    case 'POST /api/admin/updates/save': {
+      const input = await readJson(req, 0.05)
+      const { id } = store.saveRelease(input)
+      store.event(input.published ? '发布软件更新' : '保存软件更新', auth.address(req),
+        'v' + String(input.version ?? '').trim() + (input.force ? ' · 强制更新' : ''), null)
+      return { ok: true, id }
     }
     case 'GET /api/admin/state': {
       const id = url.searchParams.get('userId')
@@ -173,6 +218,8 @@ async function api(req, res, url, auth, adminHash) {
       const book = /^\/api\/books\/([^/]+)$/.exec(url.pathname)
       const channel = /^DELETE \/api\/admin\/channel\/([^/]+)$/.exec(route)
       const code = /^DELETE \/api\/admin\/codes\/([^/]+)$/.exec(route)
+      const announcement = /^DELETE \/api\/admin\/announcements\/([^/]+)$/.exec(route)
+      const release = /^DELETE \/api\/admin\/updates\/([^/]+)$/.exec(route)
       if (book && req.method === 'PUT'){
         const input=await readJson(req,32)
         auth.userStore(req).putBook(decode(book[1]),input)
@@ -180,6 +227,8 @@ async function api(req, res, url, auth, adminHash) {
       else if (book && req.method === 'DELETE') store.deleteBook(decode(book[1]),url.searchParams.has('baseUpdatedAt')?Number(url.searchParams.get('baseUpdatedAt')):undefined)
       else if (channel){store.deleteChannel(decode(channel[1]));store.event('删除渠道',auth.address(req),'',null)}
       else if (code){store.revoke(decode(code[1]));store.event('作废兑换码',auth.address(req),'',null)}
+      else if (announcement){store.deleteAnnouncement(Number(decode(announcement[1])));store.event('删除公告',auth.address(req),'ID '+decode(announcement[1]),null)}
+      else if (release){store.deleteRelease(Number(decode(release[1])));store.event('删除软件更新',auth.address(req),'ID '+decode(release[1]),null)}
       else throw new ApiError(404, '接口不存在')
     }
   }
@@ -192,61 +241,16 @@ function sendJson(res, status, data) {
   res.end(body)
 }
 
-async function serveVideo(req, res, target) {
-  const file = await open(target, 'r').catch(() => { throw new ApiError(404, '资源不存在') })
-  try {
-    const stat = await file.stat()
-    ensure(stat.isFile(), '资源不存在', 404)
-    const last = stat.size - 1
-    const modified = stat.mtime.toUTCString()
-    res.setHeader('Last-Modified', modified)
-    res.setHeader('Cache-Control', 'public, max-age=3600')
-    res.setHeader('Accept-Ranges', 'bytes')
-    const headers = req.headers
-    if (headers['if-none-match'] === '*' ||
-      (!headers['if-none-match'] && Date.parse(headers['if-modified-since']) >= Date.parse(modified))) {
-      res.writeHead(304)
-      return res.end()
-    }
-
-    // Browsers request a single byte range when seeking. Ignore multi-range and stale If-Range requests.
-    let start = 0, end = last
-    const range = req.method === 'GET' && (!headers['if-range'] || headers['if-range'] === modified)
-      && /^bytes=(\d*)-(\d*)$/i.exec(headers.range)
-    if (range) {
-      if (!range[1]) start = Math.max(0, stat.size - Number(range[2]))
-      else {
-        start = Number(range[1])
-        if (range[2]) end = Math.min(last, Number(range[2]))
-      }
-      if (start > end) {
-        res.writeHead(416, { 'Content-Range': 'bytes */' + stat.size, 'Content-Length': 0, 'Cache-Control': 'no-store' })
-        return res.end()
-      }
-      res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`)
-    }
-    res.writeHead(range ? 206 : 200, {
-      'Content-Type': 'video/mp4',
-      'Content-Length': end - start + 1
-    })
-    if (req.method === 'HEAD' || !stat.size) return res.end()
-    await pipeline(file.createReadStream({ start, end, autoClose: false }), res)
-  } finally {
-    await file.close()
-  }
-}
-
 async function serveStatic(req, res, url, staticDir) {
   ensure(['GET', 'HEAD'].includes(req.method), '不支持该请求方法', 405)
   const path = decode(url.pathname)
   ensure(!/[\\:\0]/.test(path) && path.split('/').every(segment => !segment.startsWith('.')), '无效地址', 400)
   const target = extname(path) ? join(staticDir, path) : join(staticDir, 'index.html')
   const extension = extname(target).toLowerCase()
-  res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; img-src 'self' https: http: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:")
-  if (extension === '.mp4') return serveVideo(req, res, target)
   const body = await readFile(target).catch(() => {
     throw new ApiError(404, extension === '.html' ? '前端尚未构建，请先执行 npm run build' : '资源不存在')
   })
+  res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; img-src 'self' https: http: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:")
   res.writeHead(200, {
     'Content-Type': mime[extension] ?? 'application/octet-stream',
     'Content-Length': body.length,
@@ -261,8 +265,10 @@ export async function startServer({
   staticDir = fileURLToPath(new URL('../dist/', import.meta.url)),
   adminPassword = process.env.ADMIN_PASSWORD,
   multiUser = true,
-  sendMail = smtp(),
-  origin = process.env.XINGGUI_ORIGIN
+  origin = process.env.XINGGUI_ORIGIN,
+  mailer,
+  env = process.env,
+  transportFactory
 } = {}) {
   integer(port, '端口', 0, 65535)
   const publicOrigin = origin && URL.parse(origin)
@@ -274,9 +280,12 @@ export async function startServer({
   const password = adminPassword || localSecret(dataDir, 'admin-password.txt')
   const adminHash = digest(`Bearer ${password}`)
   const store = new Store(dataDir)
-  const auth = new Auth(store, multiUser, publicOrigin)
-  if (multiUser && sendMail) auth.mail = new RegistrationMail(store.db, sendMail)
-  auth.desktop=new Desktop(store)
+  // Verification email is mandatory for registration, email login and new-location login.
+  // An administrator-managed QQ mailbox (admin panel) takes precedence over the
+  // launch-time environment; a row in the database is needed to reach it.
+  const mail = multiUser ? createMailRouter({ store, dataDir, env, transportFactory, baseMailer: mailer }) : null
+  if (mail?.verify) await mail.verify()
+  const auth = new Auth(store, multiUser, publicOrigin, mail)
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
@@ -285,9 +294,8 @@ export async function startServer({
       auth.checkOrigin(req)
       const url = URL.parse(req.url, 'http://localhost')
       ensure(url, '无效地址')
-      if(req.method==='GET'&&url.pathname==='/api/desktop/stream')return auth.desktop.subscribe(req,res,auth)
       if (url.pathname.startsWith('/api/')) {
-        sendJson(res, 200, await api(req, res, url, auth, adminHash))
+        sendJson(res, 200, await api(req, res, url, auth, adminHash, mail))
       } else {
         await serveStatic(req, res, url, staticDir)
       }

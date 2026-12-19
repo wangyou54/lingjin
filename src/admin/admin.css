@@ -99,7 +99,7 @@
 .xa-layout { min-height: 100%; display: grid; grid-template-columns: 218px minmax(0,1fr) }
 .xa-side { height: 100dvh; position: sticky; top: 0; display: flex; flex-direction: column; padding: 0 15px 16px; border-right: 1px solid #20293d; background: #0f1421; overflow: auto }
 .xa-side .xa-brand { height: 74px; flex: none; padding: 0 13px }
-.xa-side nav { display: grid; gap: 22px; margin: 24px 0 }
+.xa-side nav { display: grid; gap: 30px; margin: 32px 0 }
 .xa-side nav div { display: grid; gap: 5px }
 .xa-side nav small { display: block; padding: 0 15px 7px; color: #72809b; letter-spacing: .06em; font-size: 12px }
 .xa-side nav button, .xa-side .xa-logout { color: #a9b6cc; display: flex; align-items: center; gap: 13px; border-radius: 9px; padding: 11px 15px; width: 100% }
@@ -187,7 +187,6 @@
   .xa-side { position: static; height: auto; padding: 10px; border: 0; border-bottom: 1px solid var(--xa-line) }
   .xa-side .xa-brand, .xa-side-bottom, .xa-side nav small { display: none }
   .xa-side nav, .xa-side nav div { display: flex; margin: 0; gap: 4px; justify-content: center }
-  .xa-side nav { flex-wrap:wrap }
   .xa-side nav button { padding: 9px 12px; gap: 6px; font-size: 13px }
   .xa-top { min-height: 54px; padding-inline: 16px }
   .xa-top .xa-row { gap: 5px }
@@ -198,7 +197,7 @@
   .xa-stats strong { font-size: 21px }
   .xa-shell h1 { font-size: 23px }
   .xa-tools { padding: 13px }
-  .xa-tools:has(.orbit-select + .orbit-select) { flex-wrap: wrap }
+  .xa-tools:has(select + select) { flex-wrap: wrap }
   .xa-toast { top: auto; bottom: 22px; pointer-events: none }
   .xa-auth { grid-template-columns: minmax(0,1fr); max-width: 444px }
   .xa-auth form { padding: 34px 26px }
@@ -219,4 +218,54 @@
   .xa-model-row:not(.xa-muted) { padding: 8px 0; border-top: 1px solid var(--xa-line) }
   .xa-dialog header, .xa-actions, .xa-body { padding: 15px }
   .xa-shop .xa-panel { padding: 19px }
+}
+
+/* ---- Shared additions for mail / announcements / updates / user management ---- */
+.xa-shell .xa-tag.xa-tag-good { color: #9df0df; background: #6edbc71c }
+.xa-shell .xa-tag.xa-tag-warn { color: #ffd9a3; background: #ffb25c1f }
+.xa-shell .xa-tag.xa-tag-danger { color: #ffb3c0; background: #fb82951f }
+.xa-shell .xa-tag.xa-tag-violet { color: #cfc6ff; background: #a99bff1f }
+.xa-shell .xa-tag.xa-tag-muted { color: #a9b6cc; background: #8fa3c71a }
+.xa-shell .xa-btn.xa-danger { color: #ffb3c0; border-color: #5a3342; background: #2a1a23 }
+.xa-shell .xa-btn.xa-danger:not(:disabled):hover { color: #ffd5dc; background: #3a202c; border-color: #7c4354 }
+.xa-shell .xa-wrap { flex-wrap: wrap }
+.xa-shell .xa-field { display: grid; gap: 7px; min-width: 0; color: #d5dff2; font-size: 13px }
+.xa-shell .xa-hint { display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; border-radius: 9px; background: #162036; border: 1px solid #2a3a59; color: #b8c6df; font-size: 13px; line-height: 1.75; overflow-wrap: anywhere }
+.xa-shell .xa-hint > svg { margin-top: 4px; color: var(--xa-blue) }
+.xa-shell .xa-hint strong { display: inline; color: inherit }
+.xa-shell .xa-hint p { margin: 0 }
+.xa-shell .xa-hint p + p { margin-top: 3px }
+.xa-shell .xa-panel.xa-pad { padding: 24px }
+.xa-shell .xa-hint.xa-hint-warn { background: #fa627610; border-color: #fb829532; color: #ffc4ce }
+.xa-shell .xa-hint.xa-hint-warn > svg { color: var(--xa-red) }
+.xa-shell .xa-hint.xa-hint-good { background: #6edbc70d; border-color: #6edbc72e; color: #b3efe4 }
+.xa-shell .xa-hint.xa-hint-good > svg { color: var(--xa-teal) }
+.xa-shell .xa-invalid { color: var(--xa-red); font-size: 12px; line-height: 1.6 }
+.xa-shell .xa-form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap }
+.xa-shell .xa-prewrap { white-space: pre-wrap; overflow-wrap: anywhere }
+.xa-shell .xa-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; color: #c1cbe1; font-size: 13px; line-height: 1.75 }
+.xa-tabs { display: flex; gap: 4px; padding: 4px; background: #0b101c; border: 1px solid var(--xa-line); border-radius: 10px; overflow-x: auto }
+.xa-shell .xa-tabs button { flex: 1 0 auto; padding: 8px 12px; border-radius: 7px; color: var(--xa-quiet); font-size: 13px; line-height: 1.4 }
+.xa-shell .xa-tabs button:hover { color: #dfe7fa; background: #141e33 }
+.xa-shell .xa-tabs button[aria-selected=true] { background: #203657; color: #b3dcff; box-shadow: inset 0 0 0 1px #77b8ff26 }
+.xa-toggles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.xa-toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid #242d42; border-radius: 10px; background: #0d1422; min-width: 0 }
+.xa-toggle strong { display: block; font-size: 13px; font-weight: 500 }
+.xa-toggle small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.6 }
+.xa-toggle .xa-switch { flex: none }
+.xa-cards { display: grid; gap: 12px; padding: 18px 22px }
+.xa-card { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid #242d42; border-radius: 12px; background: #131a2a; min-width: 0 }
+.xa-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0 }
+.xa-card-head h3 { font-size: 15px; margin-right: 2px; overflow-wrap: anywhere }
+.xa-card-head .xa-spacer { flex: 1 1 auto }
+.xa-card-head > small { white-space: nowrap }
+.xa-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.xa-shell .xa-card-actions .xa-btn { min-height: 32px; padding: 0 11px; font-size: 12px }
+.xa-shell .xa-card-actions .xa-btn svg { width: 14px; height: 14px }
+.xa-list-error { margin: 14px 22px 0 }
+@media (max-width: 760px) {
+  .xa-toggles { grid-template-columns: minmax(0, 1fr) }
+  .xa-cards { padding: 13px }
+  .xa-list-error { margin: 12px 13px 0 }
+  .xa-shell .xa-panel.xa-pad { padding: 18px 16px }
 }

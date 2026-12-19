@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import OrbitSelect from '../OrbitSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { Activity, ArrowLeft, Check, Download, Eye, EyeOff, Plus, Search, Trash2 } from 'lucide-vue-next'
 import AdminDialog from './AdminDialog.vue'
@@ -163,7 +162,7 @@ function close() {
         <div class="xa-model-row xa-muted" aria-hidden="true"><span>上游模型名称</span><span>类型</span><span>费率（积分）</span><span>启用</span></div>
         <div v-for="(model, i) in visibleModels" :key="i" class="xa-model-row">
           <input v-model="model.name" aria-label="上游模型名称" maxlength="256" placeholder="模型 ID" required />
-          <OrbitSelect label="模型类型" v-model="model.kind" :items="[{value:'chat',label:'文本'},{value:'image',label:'图片'}]"/>
+          <select v-model="model.kind" aria-label="模型类型"><option value="chat">文本</option><option value="image">图片</option></select>
           <input v-model.number="model.rate" type="number" aria-label="积分费率" min="1" max="1000000" required />
           <input v-model="model.enabled" type="checkbox" aria-label="启用模型" />
           <button class="xa-icon xa-danger" type="button" aria-label="移除模型" @click="draft.models.splice((page - 1) * size + i, 1)"><Trash2 /></button>
@@ -173,7 +172,7 @@ function close() {
     </form>
     <div v-else class="xa-stack">
       <div class="xa-grid">
-        <label>批量设为<OrbitSelect label="批量设为" v-model="importKind" :items="[{value:'chat',label:'文本模型'},{value:'image',label:'图片模型'}]"/></label>
+        <label>批量设为<select v-model="importKind"><option value="chat">文本模型</option><option value="image">图片模型</option></select></label>
         <label>{{ importKind === 'chat' ? '每千 token 积分' : '每张图片积分' }}
           <input v-model.number="importRate" type="number" min="1" max="1000000" />
         </label>

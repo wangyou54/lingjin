@@ -13,7 +13,6 @@
 .sky-account{gap:clamp(16px,2.3vw,39px);font-size:15px}
 .skybar .sky-sign{border-radius:24px;padding:0 20px;height:39px;border:1px solid #ecc88c99;color:#ffe2b2;background:#efc6800d;gap:7px;white-space:nowrap}
 .skybar .sky-sign:hover{background:#e3ba7740;border-color:#fae3b6}
-.skybar .sky-mobile{display:none}
 .sky-hero{position:relative;isolation:isolate;height:clamp(550px,45.5vw,945px)}
 .sky-main{height:100%;position:relative;display:flex;align-items:center;padding-top:clamp(56px,4.8vw,98px)}
 .sky-paint,.sky-paint:after,.sky-dust{position:absolute;inset:0;pointer-events:none}
@@ -74,9 +73,9 @@
 .sky-questions p{padding:0 26px 24px 45px}
 .landing footer{border-top:1px solid #b3c0d52b;justify-content:space-between;color:#a1aec9;padding:28px 0 50px}
 .landing footer .sky-logo{font-size:17px}
-.sky-tour,.sky-auth{width:min(440px,92vw);max-height:92dvh;border-radius:22px;border:1px solid #efdaaa3b;padding:0;background:radial-gradient(ellipse at 90% -30%,#334878,transparent 64%),#0c162c;box-shadow:0 24px 90px #01051488;color:#fff0d2;overscroll-behavior:contain}
-.sky-tour::backdrop,.sky-auth::backdrop{background:#0208179c;backdrop-filter:blur(7px)}
-body:has(.sky-tour[open],.sky-auth[open]){overflow:hidden}
+.sky-tour{width:min(440px,92vw);max-height:92dvh;border-radius:22px;border:1px solid #efdaaa3b;padding:0;background:radial-gradient(ellipse at 90% -30%,#334878,transparent 64%),#0c162c;box-shadow:0 24px 90px #01051488;color:#fff0d2;overscroll-behavior:contain}
+.sky-tour::backdrop{background:#0208179c;backdrop-filter:blur(7px)}
+body:has(.sky-tour[open]){overflow:hidden}
 .sky-tour>div{padding:35px}
 .sky-tour article{display:flex;gap:18px;margin-top:25px}
 .sky-tour article svg{width:21px;color:var(--gold)}
@@ -91,14 +90,14 @@ body:has(.sky-tour[open],.sky-auth[open]){overflow:hidden}
  .sky-cards button{aspect-ratio:1.62}.sky-cards small{font-size:12px}
 }
 @media(max-width:990px){
- .skybar nav{display:none}.skybar .sky-mobile{display:flex;padding:7px}.sky-account{gap:17px}
+ .skybar nav{display:none}.sky-account{gap:17px}
  .skybar .sky-width{height:64px}.sky-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
  .sky-cards button{aspect-ratio:2.25}.sky-paint:after{background:linear-gradient(0deg,var(--ink),transparent 30%),linear-gradient(90deg,#03091bc9,transparent 75%)}
  .sky-copy h1{font-size:8.1vw}.sky-copy p{font-size:15px;letter-spacing:.02em}.sky-cta{gap:12px}.sky-cta button{padding:0 18px}
  .sky-scenes{bottom:5%}
 }
 @media(max-width:680px){
- .skybar .sky-width{height:60px;width:92%}.skybar .sky-logo{font-size:18px;gap:4px}.sky-account{gap:13px;font-size:13px}.skybar .sky-sign{padding:0 13px;height:33px}.sky-sign svg{display:none}.skybar .sky-mobile{padding:3px}
+ .skybar .sky-width{height:60px;width:92%}.skybar .sky-logo{font-size:18px;gap:4px}.sky-account{gap:13px;font-size:13px}.skybar .sky-sign{padding:0 13px;height:33px}.sky-sign svg{display:none}
  .sky-hero{height:calc(clamp(245px,64vw,315px) + 333px)}.sky-main{align-items:flex-end;justify-content:center;padding-bottom:28px}
  .sky-paint{top:50px;background:var(--ink)}.sky-paint img{object-position:91% 50%;height:clamp(290px,76vw,360px)}
  .sky-paint img:not(.whale){mask-image:none;object-position:75% center}
@@ -115,24 +114,3 @@ body:has(.sky-tour[open],.sky-auth[open]){overflow:hidden}
  .sky-cards small{font-size:11px}.sky-questions button{font-size:15px;gap:14px}.sky-questions p{padding-left:37px}
 }
 @media(prefers-reduced-motion:reduce){.landing *{animation:none!important;transition:none!important}}
-
-/* The film shares the first fold with the creation shortcuts. */
-.sky-film{position:absolute;right:0;width:54%;aspect-ratio:16/9;top:51%;transform:translateY(-50%)}
-.sky-hero.showing .sky-paint img{filter:brightness(.52) saturate(.86) blur(4px)}
-.sky-hero.showing .sky-paint:after{background:linear-gradient(0deg,var(--ink),transparent 48%)}
-.sky-scenes>button.sky-watch{display:flex;width:auto;gap:6px;border-radius:20px;padding:0 14px;font-size:13px;color:var(--gold)}
-.sky-scenes>button.sky-watch svg{width:14px}
-@media(max-width:1150px) and (min-width:681px){
- .sky-film{width:51%;top:54%}
- .showing .sky-copy h1{font-size:7.2vw}
-}
-@media(max-width:800px) and (min-width:681px){
- .showing .sky-copy p{font-size:13px}
- .showing .sky-cta button{padding:0 12px;font-size:14px}
-}
-@media(max-width:680px){
- .sky-film{left:50%;top:74px;width:min(100%,440px);transform:translateX(-50%)}
- .sky-hero.showing{height:calc(min(50.625vw,247.5px) + 377px)}
- .showing .sky-scenes{top:calc(min(50.625vw,247.5px) + 82px)}
- .sky-scenes>button.sky-watch{height:30px;font-size:12px;padding:0 10px}
-}

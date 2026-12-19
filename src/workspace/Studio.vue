@@ -9,6 +9,7 @@ import OrbitSelect from '../OrbitSelect.vue'
 import MenuButton from '../MenuButton.vue'
 import Graph from './Graph.vue'
 import {openProject,exportBook,context,type Project,type Scene,type Version} from './project'
+import '../menus.css'
 import './desk.css'
 
 const props=defineProps<{book:Book,initial:string}>()

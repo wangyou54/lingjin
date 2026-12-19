@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { checkedUrl, ensure, integer, localSecret, string } from './core.mjs'
+import { compareVersions, validVersion } from './version.mjs'
 
 const now = () => new Date().toISOString()
 const MAX_POINTS = 1_000_000
@@ -26,9 +27,11 @@ export class Store {
       `)
       this.schema()
       const fields = this.db.prepare('PRAGMA table_info(account)').all()
-      for (const field of ['registeredAt TEXT','registerIp TEXT','loginAt TEXT','loginIp TEXT','disabled INTEGER NOT NULL DEFAULT 0']) {
+      for (const field of ['registeredAt TEXT','registerIp TEXT','loginAt TEXT','loginIp TEXT','disabled INTEGER NOT NULL DEFAULT 0','email TEXT COLLATE NOCASE','emailVerifiedAt TEXT']) {
         if (!fields.some(c => c.name === field.split(' ')[0])) this.db.exec('ALTER TABLE account ADD COLUMN ' + field)
       }
+      // Older account rows keep email NULL; only verified addresses are ever stored.
+      this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS accountEmailUnique ON account(email) WHERE email IS NOT NULL')
       if (legacy) this.db.exec(`
         INSERT INTO account(id,name,points,memberUntil,shopUrl,initialized)
           SELECT id,name,points,memberUntil,shopUrl,initialized FROM legacyAccount;
@@ -45,7 +48,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS account (
         id INTEGER PRIMARY KEY, username TEXT COLLATE NOCASE UNIQUE, salt BLOB, passwordHash BLOB,
         name TEXT NOT NULL, points INTEGER NOT NULL CHECK (points >= 0),
-        memberUntil TEXT, shopUrl TEXT NOT NULL, initialized INTEGER NOT NULL DEFAULT 0
+        memberUntil TEXT, shopUrl TEXT NOT NULL, initialized INTEGER NOT NULL DEFAULT 0,
+        email TEXT COLLATE NOCASE, emailVerifiedAt TEXT
       ) STRICT;
       CREATE TABLE IF NOT EXISTS events (
         id INTEGER PRIMARY KEY, userId INTEGER REFERENCES account(id), action TEXT NOT NULL,
@@ -62,6 +66,15 @@ export class Store {
         expiresAt INTEGER NOT NULL
       ) STRICT;
       CREATE INDEX IF NOT EXISTS sessionExpiry ON sessions(expiresAt);
+      CREATE TABLE IF NOT EXISTS email_codes (
+        id INTEGER PRIMARY KEY, email TEXT NOT NULL COLLATE NOCASE, purpose TEXT NOT NULL,
+        challenge TEXT, digest BLOB NOT NULL, expiresAt INTEGER NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL, consumedAt INTEGER,
+        ip TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS emailCodeLookup ON email_codes(email,purpose,id);
+      CREATE UNIQUE INDEX IF NOT EXISTS emailCodeChallenge ON email_codes(challenge) WHERE challenge IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS emailCodeExpiry ON email_codes(expiresAt);
       CREATE TABLE IF NOT EXISTS ledger (
         id INTEGER PRIMARY KEY, delta INTEGER NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL,
         userId INTEGER NOT NULL REFERENCES account(id)
@@ -80,6 +93,23 @@ export class Store {
         userId INTEGER NOT NULL REFERENCES account(id), id TEXT NOT NULL, updatedAt INTEGER NOT NULL,
         content TEXT NOT NULL, PRIMARY KEY(userId,id)
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS mail_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1), enabled INTEGER NOT NULL DEFAULT 0,
+        user TEXT NOT NULL, fromAddr TEXT NOT NULL DEFAULT '',
+        passEnc TEXT NOT NULL, updatedAt TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS announcements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL, body TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'info',
+        pinned INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 1,
+        createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS releases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        version TEXT NOT NULL UNIQUE, notes TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '',
+        force INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+      ) STRICT;
     `)
   }
 
@@ -92,7 +122,7 @@ export class Store {
 
   users() {
     return this.db.prepare(`
-      SELECT id,name,username,points,memberUntil,disabled,registeredAt,registerIp,loginAt,loginIp,
+      SELECT id,name,username,email,emailVerifiedAt,points,memberUntil,disabled,registeredAt,registerIp,loginAt,loginIp,
         (SELECT count(*) FROM books WHERE userId=account.id) AS bookCount,
         (SELECT count(*) FROM sessions WHERE userId=account.id AND expiresAt>?) AS sessions
       FROM account WHERE id>1 ORDER BY id
@@ -106,7 +136,7 @@ export class Store {
   }
 
   events(all=false) {
-    const fields='SELECT e.id,e.userId,a.username,e.action,e.ip,e.at,e.detail FROM events e LEFT JOIN account a ON a.id=e.userId'
+    const fields='SELECT e.id,e.userId,a.username,a.email,e.action,e.ip,e.at,e.detail FROM events e LEFT JOIN account a ON a.id=e.userId'
     return all ? this.db.prepare(fields+' ORDER BY e.id DESC LIMIT 500').all()
       : this.db.prepare(fields+' WHERE e.userId=? ORDER BY e.id DESC LIMIT 50').all(this.userId)
   }
@@ -125,6 +155,10 @@ export class Store {
       }else{
         if(action!=='logout')this.db.prepare('UPDATE account SET disabled=? WHERE id=?').run(action==='disable'?1:0,this.userId)
         if(action!=='enable')this.db.prepare('DELETE FROM sessions WHERE userId=?').run(this.userId)
+      }
+      if(action==='logout'||action==='disable'){
+        const email=this.db.prepare('SELECT email FROM account WHERE id=?').get(this.userId)?.email
+        if(email)this.db.prepare("UPDATE email_codes SET consumedAt=? WHERE email=? AND purpose IN ('login','reset') AND consumedAt IS NULL").run(Date.now(),email)
       }
       this.event(labels[action],ip,(action==='membership'?days+' 天 · ':'')+detail)
     })
@@ -380,5 +414,139 @@ export class Store {
       return { model, baseUrl, apiKey, points }
     }
     ensure(false, `没有可用的${kind === 'chat' ? '对话' : '生图'}模型，请在管理端配置并启用`, 503)
+  }
+
+  // ---- Admin mailbox settings (QQ Mail SMTP) ------------------------------
+  // The SMTP authorization code is encrypted at rest with the local key; the
+  // API never returns it. `from`/`user`/`updatedAt` are the only metadata used
+  // by the admin page.
+  mailSettings() {
+    const row = this.db.prepare('SELECT enabled,user,fromAddr,passEnc,updatedAt FROM mail_settings WHERE id = 1').get()
+    if (!row) return null
+    return {
+      enabled: !!row.enabled,
+      user: row.user,
+      from: row.fromAddr,
+      pass: this.unseal(row.passEnc, 'mail-settings'),
+      updatedAt: row.updatedAt
+    }
+  }
+
+  saveMailSettings({ enabled, user, from, pass }) {
+    const updatedAt = now()
+    this.db.prepare(`
+      INSERT INTO mail_settings(id,enabled,user,fromAddr,passEnc,updatedAt) VALUES(1,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, user=excluded.user,
+        fromAddr=excluded.fromAddr, passEnc=excluded.passEnc, updatedAt=excluded.updatedAt
+    `).run(Number(enabled), user, from, this.seal(pass, 'mail-settings'), updatedAt)
+    return this.mailSettings()
+  }
+
+  deleteMailSettings() {
+    return this.db.prepare('DELETE FROM mail_settings WHERE id = 1').run().changes > 0
+  }
+
+  // ---- Announcements ------------------------------------------------------
+  announcements(all = false) {
+    return this.db.prepare(`
+      SELECT id,title,body,type,pinned,enabled,createdAt,updatedAt FROM announcements
+      ${all ? '' : 'WHERE enabled = 1'}
+      ORDER BY pinned DESC, id DESC
+    `).all().map(row => ({ ...row, pinned: !!row.pinned, enabled: !!row.enabled }))
+  }
+
+  saveAnnouncement(input) {
+    const title = string(input?.title, '公告标题', 80)
+    const body = string(input?.body, '公告正文', 4000)
+    const type = input?.type ?? 'info'
+    ensure(['info', 'important', 'maintenance'].includes(type), '请选择公告类型')
+    ensure(typeof (input?.pinned ?? false) === 'boolean', '置顶状态无效')
+    ensure(typeof (input?.enabled ?? true) === 'boolean', '启用状态无效')
+    const pinned = input?.pinned ?? false
+    const enabled = input?.enabled ?? true
+    const stamp = now()
+    return this.transaction(() => {
+      if (input?.id != null) {
+        const id = integer(input.id, '公告编号', 1, Number.MAX_SAFE_INTEGER)
+        const result = this.db.prepare(`
+          UPDATE announcements SET title=?, body=?, type=?, pinned=?, enabled=?, updatedAt=? WHERE id=?
+        `).run(title, body, type, Number(pinned), Number(enabled), stamp, id)
+        ensure(result.changes, '公告不存在或已删除', 404)
+        return { id }
+      }
+      ensure(this.db.prepare('SELECT count(*) AS n FROM announcements').get().n < 200,
+        '公告数量已达上限，请先删除旧公告')
+      const result = this.db.prepare(`
+        INSERT INTO announcements(title,body,type,pinned,enabled,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)
+      `).run(title, body, type, Number(pinned), Number(enabled), stamp, stamp)
+      return { id: Number(result.lastInsertRowid) }
+    })
+  }
+
+  deleteAnnouncement(id) {
+    integer(id, '公告编号', 1, Number.MAX_SAFE_INTEGER)
+    ensure(this.db.prepare('DELETE FROM announcements WHERE id = ?').run(id).changes, '公告不存在或已删除', 404)
+  }
+
+  // ---- Software release feed ---------------------------------------------
+  releases() {
+    return this.db.prepare(`
+      SELECT id,version,notes,url,force,published,createdAt,updatedAt FROM releases
+    `).all().map(row => ({ ...row, force: !!row.force, published: !!row.published }))
+      .sort((a, b) => compareVersions(b.version, a.version) || b.id - a.id)
+  }
+
+  latestRelease() {
+    const latest = this.releases().find(row => row.published)
+    return latest ? {
+      id: latest.id, version: latest.version, notes: latest.notes, url: latest.url,
+      force: latest.force, publishedAt: latest.updatedAt
+    } : null
+  }
+
+  saveRelease(input) {
+    const version = string(input?.version, '版本号', 40)
+    ensure(validVersion(version), '版本号格式应为 主.次.修订（如 0.2.0）')
+    const notes = String(input?.notes ?? '').trim()
+    ensure(notes.length <= 4000, '更新说明长度不能超过 4000 字')
+    let url = String(input?.url ?? '').trim()
+    ensure(url.length <= 2048, '下载地址长度不能超过 2048 字')
+    if (url) {
+      const parsed = URL.parse(url)
+      ensure(parsed && ['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password,
+        '下载地址须为不含账户密码的 http 或 https 链接')
+      ensure(!/[\r\n]/.test(url), '下载地址格式无效')
+      url = parsed.href
+    }
+    ensure(typeof (input?.force ?? false) === 'boolean', '强制更新状态无效')
+    ensure(typeof (input?.published ?? false) === 'boolean', '发布状态无效')
+    const force = input?.force ?? false
+    const published = input?.published ?? false
+    const stamp = now()
+    return this.transaction(() => {
+      if (input?.id != null) {
+        const id = integer(input.id, '更新编号', 1, Number.MAX_SAFE_INTEGER)
+        ensure(this.db.prepare('SELECT id FROM releases WHERE id = ?').get(id), '更新记录不存在或已删除', 404)
+        ensure(!this.db.prepare('SELECT id FROM releases WHERE version = ? AND id <> ?').get(version, id),
+          '该版本号已存在，请修改版本号或编辑原记录', 409)
+        this.db.prepare(`
+          UPDATE releases SET version=?, notes=?, url=?, force=?, published=?, updatedAt=? WHERE id=?
+        `).run(version, notes, url, Number(force), Number(published), stamp, id)
+        return { id }
+      }
+      ensure(!this.db.prepare('SELECT id FROM releases WHERE version = ?').get(version),
+        '该版本号已存在，请修改版本号或编辑原记录', 409)
+      ensure(this.db.prepare('SELECT count(*) AS n FROM releases').get().n < 300,
+        '更新记录数量已达上限，请先删除旧记录')
+      const result = this.db.prepare(`
+        INSERT INTO releases(version,notes,url,force,published,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)
+      `).run(version, notes, url, Number(force), Number(published), stamp, stamp)
+      return { id: Number(result.lastInsertRowid) }
+    })
+  }
+
+  deleteRelease(id) {
+    integer(id, '更新编号', 1, Number.MAX_SAFE_INTEGER)
+    ensure(this.db.prepare('DELETE FROM releases WHERE id = ?').run(id).changes, '更新记录不存在或已删除', 404)
   }
 }

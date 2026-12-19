@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import OrbitSelect from './OrbitSelect.vue'
 import {computed,onMounted,onBeforeUnmount,ref} from 'vue'
 import {X,PenLine,Sparkles,Upload,FileText,LoaderCircle,ImagePlus,ArrowRight,Square} from 'lucide-vue-next'
 import {newBook,saveBook,styles,importFile,uid} from './library'
@@ -137,8 +136,8 @@ async function submit(){
    <label>作者<input v-model="author" class="field" maxlength="40" placeholder="你的笔名"></label>
   </div>
   <label>{{auto?'创作灵感':'作品简介'}}<textarea v-model="intro" class="field" :rows="auto?4:3" maxlength="8000" :placeholder="auto?'写下一句话灵感，或留空让 AI 自由发挥…':'故事讲了什么？（选填）'"></textarea></label>
-  <div class="pair"><label>题材<OrbitSelect label="题材" editable v-model="genre" :items="genres.map(g=>({value:g,label:g}))" :maxlength="30" placeholder="输入或选择题材" required/></label>
-   <label>写作风格<OrbitSelect label="写作风格" v-model="style" :items="[{value:'',label:'不限风格'},...styles.map(s=>({value:voice(s),label:s.name,hint:s.genre})),...(style&&!styles.some(s=>voice(s)===style)?[{value:style,label:style.slice(0,20)}]:[])]"/></label>
+  <div class="pair"><label>题材<input class="field" v-model="genre" list="genres" maxlength="30" placeholder="输入或选择题材" required><datalist id="genres"><option v-for="g in genres" :key="g">{{g}}</option></datalist></label>
+   <label>写作风格<select class="field" v-model="style"><option value="">不限风格</option><option v-for="s in styles" :key="s.name" :value="voice(s)">{{s.name}}</option><option v-if="style&&!styles.some(s=>voice(s)===style)" :value="style">{{style.slice(0,20)}}</option></select></label>
   </div>
   <div v-if="auto" class="pair"><label>全书章节数<input type="number" class="field" min="1" max="300" required v-model.number="count"></label><label>目标每章字数<input type="number" class="field" min="100" max="10000" required v-model.number="size"></label></div>
   <label v-else class="cover-upload"><ImagePlus :size="17"/>{{cover?'更换封面':'上传封面'}}<small>{{cover?'已设置':'选填，建议 2:3'}}</small><input hidden type="file" accept=".png,.jpg,.jpeg,.webp" @change="setCover"></label>

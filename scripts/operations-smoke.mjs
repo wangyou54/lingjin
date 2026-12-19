@@ -1,5 +1,6 @@
 import {chromium} from 'playwright-core'
 import {startServer} from '../server/index.mjs'
+import {createMailer} from '../server/mailer.mjs'
 import {mkdtemp,rm} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -7,7 +8,8 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 const dataDir=await mkdtemp(join(tmpdir(),'xinggui-ops-'))
 const adminPassword=randomUUID()
-const server=await startServer({port:0,dataDir,adminPassword,origin:''})
+const mail=createMailer({mode:'capture',dataDir})
+const server=await startServer({port:0,dataDir,adminPassword,origin:'',mailer:mail})
 const baseURL='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const p=await browser.newPage({baseURL,viewport:{width:1440,height:900}})
@@ -19,11 +21,16 @@ for(const page of [p,writer]){
 }
 const click=name=>p.getByRole('button',{name,exact:true}).first().click()
 try{
- const r=await writer.request.post('/api/auth/register',{data:{username:'运营验收',password:randomUUID()}})
+ const email='ops@example.org'
+ const sent=await writer.request.post('/api/auth/email-code',{data:{email}})
+ assert.equal(sent.status(),200)
+ const code=[...mail.messages].reverse().find(m=>m.to===email).text.match(/邮箱验证码为：(\d{6})/)[1]
+ const r=await writer.request.post('/api/auth/register',{data:{username:'运营验收',email,code,password:randomUUID()}})
  assert.equal(r.status(),200)
  await writer.goto('/#/profile')
  await writer.getByText('账号安全',{exact:true}).waitFor()
  await writer.getByText(/当前 IP.*127.0.0.1/).waitFor()
+ await writer.getByText(email,{exact:true}).first().waitFor()
  await p.goto('/#/admin')
  await p.locator('#xa-password').fill(adminPassword)
  await click('登录')

@@ -99,7 +99,7 @@ try{
  await page.locator('.notice button').click()
  await page.setViewportSize({width:390,height:844})
  await click('显示目录')
- await click('新建章节')
+ await page.locator('.catalog .create').click()
  await body.waitFor()
  await body.fill('新章节')
  await page.getByRole('button',{name:'打开助手'}).click()

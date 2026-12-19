@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import OrbitSelect from './OrbitSelect.vue'
 import { computed, ref, watch } from 'vue'
 import {
   ArrowUpRight, BookOpen, Bot, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck,
-  Crown, Diamond, MonitorDown, History, Image, LibraryBig, Orbit, PenLine, Play, RefreshCw,
+  Crown, Diamond, History, Image, LibraryBig, Orbit, PenLine, Play, RefreshCw,
   Settings, ShieldCheck, Store, Ticket, UserRound,
 } from 'lucide-vue-next'
 import { account, models, prefs, request, selected, syncAccount, type Model } from './api'
-import {installed,showDownloads} from './desktop'
 import AccountSecurity from './AccountSecurity.vue'
 import {identity} from './session'
 import { books, words } from './library'
@@ -93,8 +91,8 @@ function redeem() {
       result.memberUntil && result.memberUntil !== oldUntil && '会员有效期至 ' + fmt(result.memberUntil)].filter(Boolean).join(' · ')
   })
 }
-function choose(kind: Model['kind'], value: string|number) {
-  prefs[kind] = String(value)
+function choose(kind: Model['kind'], event: Event) {
+  prefs[kind] = (event.target as HTMLSelectElement).value
   emit('toast', '已保存默认模型')
 }
 </script>
@@ -210,8 +208,11 @@ function choose(kind: Model['kind'], value: string|number) {
           <div class="model-choices">
             <div v-for="g in groups" :key="g.kind">
               <label :for="'pick-' + g.kind"><PenLine v-if="g.kind === 'chat'" :size="16" /><Image v-else :size="16" />{{ g.name }}</label>
-               <OrbitSelect :id="'pick-'+g.kind" :label="g.name" :disabled="!g.choices.length" :model-value="g.choices.length?prefs[g.kind]:''" @update:model-value="choose(g.kind,$event)"
-                :placeholder="'原模型暂不可用'" :items="[{value:'',label:g.choices.length?'自动选择首个可用模型':'尚未接入'},...g.choices.map(m=>({value:m.id,label:m.name,hint:m.provider+' / '+m.channel}))]"/>
+              <select :id="'pick-' + g.kind" class="field" :disabled="!g.choices.length" :value="g.choices.length ? prefs[g.kind] : ''" @change="choose(g.kind, $event)">
+                <option v-if="prefs[g.kind] && !g.chosen && g.model" :value="prefs[g.kind]" disabled>原模型暂不可用</option>
+                <option value="">{{ g.choices.length ? '自动选择首个可用模型' : '尚未接入' }}</option>
+                <option v-for="m in g.choices" :key="m.id" :value="m.id">{{ m.name }} · {{ m.provider }} / {{ m.channel }}</option>
+              </select>
               <p v-if="g.model" class="hint rate"><template v-if="!g.chosen">{{ g.model.name }} · {{ g.model.channel }}</template>
                 <span>{{ g.model.rate.toLocaleString() }} 积分 / {{ g.kind === 'chat' ? '千 token' : '张' }}</span>
               </p>
@@ -222,19 +223,15 @@ function choose(kind: Model['kind'], value: string|number) {
           <p class="hint details">文本按输入和输出的 token 总数计费，每次向上取整。图片按张计费。</p>
         </section>
         <section class="panel">
-          <div class="row"><h3><MonitorDown />Windows 桌面端</h3><button class="link" @click="showDownloads">{{installed?'检查更新':'下载与更新日志'}}<ChevronRight :size="16"/></button></div>
-          <p class="hint" v-if="installed">当前版本 v{{installed}}</p>
-        </section>
-        <section class="panel">
           <h3><Orbit />界面动效</h3>
           <div class="row motion">
             <div><b>首页星系动画</b><p class="hint">让首页的行星沿轨道自动运行。</p></div>
             <button class="switch" role="switch" aria-label="首页星系动画" :aria-checked="!!prefs.motion" @click="prefs.motion = !prefs.motion"></button>
           </div>
           <div class="row motion">
-            <div><b>桌面端启动视频</b><p class="hint">登录后播放《落笔成星河》 · 24 秒。开启系统减少动态效果时仅手动播放。</p></div>
+            <div><b>桌面端启动动画</b><p class="hint">启动时展示小说语录。</p></div>
             <button class="link preview" @click="emit('splash')"><Play :size="15" />预览</button>
-            <button class="switch" role="switch" aria-label="桌面端启动视频" :aria-checked="!!prefs.splash" @click="prefs.splash = !prefs.splash"></button>
+            <button class="switch" role="switch" aria-label="桌面端启动动画" :aria-checked="!!prefs.splash" @click="prefs.splash = !prefs.splash"></button>
           </div>
         </section>
       </template>

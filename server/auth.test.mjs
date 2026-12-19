@@ -6,10 +6,12 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { startServer } from './index.mjs'
+import { createMailer } from './mailer.mjs'
 
 async function setup(t, { origin = '', legacy = false } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'xinggui-session-'))
   const dbPath = join(dataDir, 'xiaos.sqlite')
+  const mail = createMailer({ mode: 'capture', dataDir })
   if (legacy) {
     const db = new DatabaseSync(dbPath)
     db.exec(`
@@ -36,9 +38,16 @@ async function setup(t, { origin = '', legacy = false } = {}) {
   })
   const restart = async (multiUser = true) => {
     await close()
-    server = await startServer({ port: 0, dataDir, adminPassword: 'test', multiUser, origin })
+    server = await startServer({ port: 0, dataDir, adminPassword: 'test', multiUser, origin, mailer: mail })
   }
   await restart()
+  const latestCode = email => {
+    const message = [...mail.messages].reverse().find(item => item.to === email)
+    assert.ok(message, '没有找到发往 ' + email + ' 的验证邮件')
+    const code = message.text.match(/邮箱验证码为：(\d{6})/)?.[1]
+    assert.ok(code, '验证邮件中没有 6 位验证码')
+    return code
+  }
   const client = (admin = false) => {
     let cookie = ''
     return async (path, body, status = 200, method = body ? 'POST' : 'GET', extra = {}) => {
@@ -59,20 +68,26 @@ async function setup(t, { origin = '', legacy = false } = {}) {
       return value
     }
   }
-  return { client, restart, server, dbPath }
+  const register = async (client, data, status = 200, extra = {}) => {
+    await client('auth/email-code', { email: data.email }, 200, 'POST', extra)
+    return client('auth/register', { ...data, code: latestCode(data.email) }, status, 'POST', extra)
+  }
+  return { client, restart, server, dbPath, mail, latestCode, register }
 }
 
-const user = { username: '小行星', password: 'Password-1' }
-const second = { username: 'User2', password: 'Password-1' }
+const user = { username: '小行星', email: 'planet@example.org', password: 'Password-1' }
+const second = { username: 'User2', email: 'user2@example.org', password: 'Password-1' }
 
 test('账号安全、IP 来源、跨设备退出、封禁、会员调整和文风隔离',async t=>{
-  const {client}=await setup(t)
+  const {client,register}=await setup(t)
   const a=client(),b=client(),admin=client(true)
-  await a('auth/register',user,200,'POST',{'x-real-ip':'192.0.2.101','cf-connecting-ip':'192.0.2.101'})
+  await register(a,user,200,{'x-real-ip':'192.0.2.101','cf-connecting-ip':'192.0.2.101'})
   await b('auth/login',user)
   const entry=(await admin('admin/users')).users[0]
   const userId=entry.id
   assert.equal(entry.registerIp,'127.0.0.1')
+  assert.equal(entry.email,user.email)
+  assert.ok(entry.emailVerifiedAt)
   assert.equal(entry.sessions,2)
   assert.equal(entry.bookCount,0)
   assert.equal(entry.points,0)
@@ -87,7 +102,7 @@ test('账号安全、IP 来源、跨设备退出、封禁、会员调整和文�
   await b('account',undefined,401)
   await b('auth/login',user,401)
   await a('styles',{name:'功夫',genre:'武侠',description:'短句',example:''})
-  await b('auth/register',second)
+  await register(b,second)
   assert.deepEqual((await b('styles')).styles,[])
   assert.equal((await a('styles')).styles.length,1)
   const manage=(action,days)=>admin('admin/users/manage',{userId,action,days,reason:'审核'})
@@ -107,13 +122,14 @@ test('账号安全、IP 来源、跨设备退出、封禁、会员调整和文�
 })
 
 test('注册登录限速、密码校验、会话轮换与跨标签用户保护', async t => {
-  const { client, restart, dbPath } = await setup(t)
+  const { client, restart, dbPath, latestCode } = await setup(t)
   const a = client()
   const b = client()
-  assert.deepEqual(await a('session'), { required: true, username: null })
+  assert.deepEqual(await a('session'), { required: true, username: null, email: null })
   for (const route of ['books','account','models','rankings','admin/state','admin/users']) await a(route, undefined, 401)
-  await a('auth/register', { ...user, password: 'bad' }, 400)
-  assert.equal((await a('auth/register', user)).username, user.username)
+  await a('auth/email-code', { email: user.email })
+  await a('auth/register', { ...user, password: 'bad', code: latestCode(user.email) }, 400)
+  assert.equal((await a('auth/register', { ...user, code: latestCode(user.email) })).username, user.username)
   await a('account', undefined, 401, 'GET', { 'x-xinggui-user': 'other' })
   await a('account', undefined, 200, 'GET', { 'x-xinggui-user': encodeURIComponent(user.username) })
   await b('auth/register', user, 409)
@@ -121,10 +137,12 @@ test('注册登录限速、密码校验、会话轮换与跨标签用户保护',
   await b('account', undefined, 401)
   await restart()
   assert.equal((await a('session')).username, user.username)
+  assert.equal((await a('session')).email, user.email)
   await a('auth/logout', {})
   assert.equal((await a('session')).username, null)
   assert.equal((await b('auth/login', user)).username, user.username)
-  await a('auth/register', second)
+  await a('auth/email-code', { email: second.email })
+  await a('auth/register', { ...second, code: latestCode(second.email) })
   const db = new DatabaseSync(dbPath)
   try {
     const records = db.prepare('SELECT salt,passwordHash FROM account WHERE id>1').all()
@@ -140,10 +158,10 @@ test('注册登录限速、密码校验、会话轮换与跨标签用户保护',
 })
 
 test('隔离同名书籍和账单，跨用户不可重复核销，管理端按用户名调账', async t => {
-  const { client, restart } = await setup(t, { legacy: true })
+  const { client, restart, register } = await setup(t, { legacy: true })
   const a = client(), b = client(), admin = client(true)
-  await a('auth/register', user)
-  await b('auth/register', second)
+  await register(a, user)
+  await register(b, second)
   const { users } = await admin('admin/users')
   assert.equal(users.length, 2)
   assert.equal(users[0].username, user.username)
@@ -172,7 +190,7 @@ test('隔离同名书籍和账单，跨用户不可重复核销，管理端按�
   assert.ok(state.account.memberUntil)
   assert.deepEqual(await b('account'), { name: 'User2', points: 0, history: [], memberUntil: null, shopUrl: 'https://example.org/store' })
   await restart(false)
-  assert.deepEqual(await b('session'), { required: false, username: null })
+  assert.deepEqual(await b('session'), { required: false, username: null, email: null })
   const local = await a('account')
   assert.equal(local.points, 35)
   assert.equal(local.history[0].reason, '之前的记录')
@@ -182,30 +200,35 @@ test('隔离同名书籍和账单，跨用户不可重复核销，管理端按�
 
 test('HTTPS 反代校验 Host 和 Origin，使用 Secure cookie', async t => {
   const origin = 'https://writer.example.org'
-  const { server } = await setup(t, { origin })
-  const invoke = headers => new Promise((resolve, reject) => {
+  const { server, latestCode } = await setup(t, { origin })
+  const invoke = (path, body, headers = {}) => new Promise((resolve, reject) => {
+    const payload = JSON.stringify(body)
     const req = httpRequest({
-      hostname: '127.0.0.1', port: server.address().port, method: 'POST', path: '/api/auth/register',
-      headers: { 'Content-Type': 'application/json', host: 'writer.example.org', origin, ...headers }
+      hostname: '127.0.0.1', port: server.address().port, method: 'POST', path: '/api/' + path,
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), host: 'writer.example.org', origin, ...headers }
     }, res => {
       res.resume()
       res.once('end', () => resolve(res))
     })
     req.once('error', reject)
-    req.end(JSON.stringify(user))
+    req.end(payload)
   })
-  assert.equal((await invoke({ origin: 'https://other.example.org' })).statusCode, 403)
-  assert.equal((await invoke({ host: 'other.example.org' })).statusCode, 403)
-  const result = await invoke({})
+  assert.equal((await invoke('auth/email-code', { email: user.email }, { origin: 'https://other.example.org' })).statusCode, 403)
+  assert.equal((await invoke('auth/email-code', { email: user.email }, { host: 'other.example.org' })).statusCode, 403)
+  assert.equal((await invoke('auth/email-code', { email: user.email })).statusCode, 200)
+  const code = latestCode(user.email)
+  assert.equal((await invoke('auth/register', { ...user, code }, { origin: 'https://other.example.org' })).statusCode, 403)
+  assert.equal((await invoke('auth/register', { ...user, code }, { host: 'other.example.org' })).statusCode, 403)
+  const result = await invoke('auth/register', { ...user, code })
   assert.equal(result.statusCode, 200)
   assert.match(result.headers['set-cookie'][0], /^__Host-xinggui=.*; Secure$/)
 })
 
 test('两位作者同时使用共享渠道，按各自用量独立扣分', async t => {
-  const { client } = await setup(t)
+  const { client, register } = await setup(t)
   const a = client(), b = client(), admin = client(true)
-  await a('auth/register', user)
-  await b('auth/register', second)
+  await register(a, user)
+  await register(b, second)
   const { users } = await admin('admin/users')
   const mock = createServer(async (req, res) => {
     const chunks = []
